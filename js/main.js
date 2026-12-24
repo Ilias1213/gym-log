@@ -3,7 +3,7 @@ import { liveTargets, defaultsFor, stepFor, plates, weeklySets, e1rm, fmt, isAss
 import * as cat from './catalog.js';
 import * as sci from './science.js';
 import * as timer from './timer.js';
-import { AREAS, areasOf, worst, suggestFor } from './body.js';
+import { AREAS, BODY, listed, areasOf, worst, suggestFor } from './body.js';
 import { summary as coachText } from './coach.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -38,9 +38,10 @@ const nameOf = id => (Object.hasOwn(state.names, id) ? state.names[id] : look(id
 const real = sets => sets.filter(s => !s.warm);
 const setName = (e, k) => (e.sets[k].warm ? 'warm-up' : `set ${real(e.sets.slice(0, k + 1)).length}`);
 const GONE = { name: '', eq: 'other', prim: [], sec: [], cat: 'strength', force: '', mech: '' };
-const soreIn = exId => areasOf(look(exId) || GONE, state.prefs.sore);
+const soreList = () => { const x = state.active?.extra || []; return AREAS.filter(a => state.prefs.sore.includes(a) || x.includes(a)); };
+const soreIn = exId => areasOf(look(exId) || GONE, soreList());
 const feeling = exId => worst(soreIn(exId), state.active?.feel);
-const suggestion = item => suggestFor({ item, ex: look(item.exId) || GONE, history: historyOf(item.exId), prefs: state.prefs, rules: sci.rules() }, soreIn(item.exId), feeling(item.exId));
+const suggestion = item => suggestFor({ item, ex: look(item.exId) || GONE, history: historyOf(item.exId), prefs: state.prefs, rules: sci.rules() }, soreIn(item.exId).filter(a => feeling(item.exId) === (state.active?.feel?.[a] || 'ask') || !state.active), feeling(item.exId));
 const range = it => (it.unit === 'sec' ? `${it.repMin} to ${it.repMax} s` : it.repMin === it.repMax ? `${it.repMin} reps` : `${it.repMin} to ${it.repMax} reps`);
 const setText = (s, unit) => (unit === 'sec' ? `${s.w ? fmt(s.w) + ' kg, ' : ''}${s.r} s` : s.w ? `${fmt(s.w)} × ${s.r}` : n(s.r, 'rep'));
 const picture = (ex, i = 0) => (ex?.img > i ? `img/ex/${encodeURIComponent(ex.id)}-${i}.webp` : ex?.pics?.[i] || '');
@@ -59,13 +60,14 @@ const QUIZ = [
   { key: 'pace', q: 'How fast should the app push you?', opts: [['careful', 'Careful', 'Hit the target twice before the weight goes up'], ['steady', 'Steady', 'Hit the target once and go up'], ['fast', 'Fast', 'Double jumps when you beat the target easily']] },
   { key: 'stall', q: 'What if you get stuck for 3 sessions?', opts: [['reset', 'Drop about 10% and climb again'], ['hold', 'Stay at the same weight and keep trying']] },
   { key: 'priority', q: 'Any muscles you want to bring up?', note: 'Optional. They get an extra set by default and come first in Progress.', multi: () => cat.MUSCLES },
-  { key: 'sore', q: 'Do any areas feel uncomfortable?', note: 'Optional. The app asks how they feel before each workout, and never adds weight there unless you say they are fine.', multi: () => AREAS },
+  { key: 'sore', q: 'Does any part of your body bother you?', note: 'Optional. The app asks how it feels before each workout, and never adds weight there unless you say it is fine.', multi: () => AREAS, groups: BODY },
 ];
+const chipSets = (sets, act, on) => Object.entries(sets).map(([t, list]) => `${t ? `<h2 class="gh">${t}</h2>` : ''}<div class="chips wrap">${list.map(m => `<button class="chip" data-act="${act}" data-v="${m}" aria-pressed="${on.includes(m)}">${cap(m)}</button>`).join('')}</div>`).join('');
 let quizAt = 0, quizOne = false;
 const answer = k => { const q = QUIZ.find(x => x.key === k); return q.multi ? state.prefs[k].map(cap).join(', ') || 'None' : q.opts.find(o => o[0] === state.prefs[k])?.[1]; };
 function viewQuiz() {
   const q = QUIZ[quizAt], v = state.prefs[q.key];
-  const opts = q.multi ? `<div class="chips wrap">${q.multi().map(m => `<button class="chip" data-act="qmulti" data-v="${m}" aria-pressed="${v.includes(m)}">${cap(m)}</button>`).join('')}</div>`
+  const opts = q.multi ? chipSets(q.groups || { '': q.multi() }, 'qmulti', v)
     : `<div class="stack">${q.opts.map(([k, l, d, ex]) => `<button class="opt" data-act="qpick" data-v="${k}" aria-pressed="${state.prefs.done || quizOne ? v === k : false}"><strong>${l}</strong>${d ? `<span>${d}</span>` : ''}${ex ? strip(ex) : ''}</button>`).join('')}</div>`;
   return `<header class="top">${quizAt && !quizOne ? ib('qback', 'back', 'Previous question') : quizOne || state.prefs.done ? `<a class="ib" href="#/coach" aria-label="Back">${icon('back')}</a>` : ''}<p class="grow muted">${quizOne ? 'Change your answer' : `Question ${quizAt + 1} of ${QUIZ.length}`}</p></header>
     <h1 class="ask">${q.q}</h1>${q.note ? `<p class="muted lead">${q.note}</p>` : ''}${opts}${q.multi ? btn('qnext', quizOne ? 'Save' : quizAt < QUIZ.length - 1 ? 'Next' : 'Finish', 'main wide') : ''}`;
@@ -114,7 +116,7 @@ let picker = null, filt = { q: '', muscle: '', gear: '' }, shown = 40, net = nul
 function exRow(ex) {
   const on = picker?.chosen.includes(ex.id);
   const meta = [ex.prim.map(cap).join(', '), ex.eq === 'body only' ? 'bodyweight' : ex.eq].filter(Boolean).join(', ');
-  return `<li class="${on ? 'on' : ''}"><a href="#/exercise/${encodeURIComponent(ex.id)}">${thumb(ex)}<span class="two"><strong>${esc(nameOf(ex.id))}</strong><span>${esc(meta)}</span>${soreIn(ex.id).length ? `<span class="sore">Works your ${soreIn(ex.id).join(' and ')}</span>` : ''}</span></a>${picker ? ib('pick', on ? 'check' : 'plus', (on ? 'Remove ' : 'Add ') + ex.name, `data-id="${esc(ex.id)}" aria-pressed="${on}"`, 'pick') : ''}</li>`;
+  return `<li class="${on ? 'on' : ''}"><a href="#/exercise/${encodeURIComponent(ex.id)}">${thumb(ex)}<span class="two"><strong>${esc(nameOf(ex.id))}</strong><span>${esc(meta)}</span>${soreIn(ex.id).length ? `<span class="sore">Works your ${listed(soreIn(ex.id))}</span>` : ''}</span></a>${picker ? ib('pick', on ? 'check' : 'plus', (on ? 'Remove ' : 'Add ') + ex.name, `data-id="${esc(ex.id)}" aria-pressed="${on}"`, 'pick') : ''}</li>`;
 }
 function exList() {
   let all = cat.search(filt);
@@ -155,16 +157,19 @@ function line(p) {
 // ---------- sore areas: you decide, the app follows ----------
 const FEEL = { ok: 'Fine', some: 'A bit off', bad: 'Hurts' };
 function checkIn() {
-  const a = state.active, areas = AREAS.filter(x => a.entries.some(e => soreIn(e.exId).includes(x))); if (!areas.length) return '';
+  const a = state.active, areas = AREAS.filter(x => a.extra?.includes(x) || a.entries.some(e => soreIn(e.exId).includes(x)));
+  const add = btn('painpick', areas.length ? 'Something else hurts' : 'Something hurts today?', 'plain small');
+  if (!areas.length) return `<div class="feel line quiet">${add}</div>`;
+  const heart = ['some', 'bad'].includes(a.feel?.chest) ? '<p class="heart">Pressure, tightness or pain in the chest that spreads, or comes with breathlessness, sweating or dizziness, is an emergency. Stop and call for help now.</p>' : '';
   const open = a.feelOpen || areas.some(x => !a.feel?.[x]);
-  if (!open) return `<section class="feel line"><p>${areas.map(x => `${cap(x)}: <b class="${a.feel[x]}">${FEEL[a.feel[x]].toLowerCase()}</b>`).join(', ')}</p>${btn('feelopen', 'Change', 'plain small')}</section>`;
-  return `<section class="feel box"><h2>How do they feel today?</h2>${areas.map(x => `<div class="fr"><span>${cap(x)}</span><div role="group" aria-label="${cap(x)}">${Object.keys(FEEL).map(k => `<button class="chip ${k}" data-act="feel" data-a="${x}" data-v="${k}" aria-pressed="${a.feel?.[x] === k}">${FEEL[k]}</button>`).join('')}</div></div>`).join('')}</section>`;
+  if (!open) return `<section class="feel line"><p>${areas.map(x => `${cap(x)}: <b class="${a.feel[x]}">${FEEL[a.feel[x]].toLowerCase()}</b>`).join(', ')}</p>${btn('feelopen', 'Change', 'plain small')}</section>${heart}`;
+  return `<section class="feel box"><h2>How does it feel today?</h2>${areas.map(x => `<div class="fr"><span>${cap(x)}</span><div role="group" aria-label="${cap(x)}">${Object.keys(FEEL).map(k => `<button class="chip ${k}" data-act="feel" data-a="${x}" data-v="${k}" aria-pressed="${a.feel?.[x] === k}">${FEEL[k]}</button>`).join('')}</div></div>`).join('')}${heart}<div class="more-pain">${add}</div></section>`;
 }
 
 // ---------- ask my coach ----------
 function askCoach(about = '') {
   const build = () => coachText({ state, answers: QUIZ.map(q => [q.q, answer(q.key)]), question: $('#cq').value.trim(), name: nameOf, find: look, plan: suggestion });
-  dlg.innerHTML = `<h2>Ask my coach</h2><label class="f"><span>Your question</span><textarea id="cq" rows="3" maxlength="600" placeholder="Why is my bench stuck?">${esc(about)}</textarea></label><p class="small">Shares your question, answers${state.prefs.sore.length ? ', sore areas' : ''}, routines and last 4 weeks of workouts with the app you pick. Nothing is sent before that.</p><details class="pc"><summary>See exactly what is shared</summary><pre id="cp"></pre></details><div class="stack">${navigator.share ? '<button class="btn main" value="share">Choose where to send it</button>' : ''}<button class="btn ${navigator.share ? '' : 'main'}" value="copy">Copy the text</button><button class="btn plain" value="">Cancel</button></div>`;
+  dlg.innerHTML = `<h2>Ask my coach</h2><label class="f"><span>Your question</span><textarea id="cq" rows="3" maxlength="600" placeholder="Why is my bench stuck?">${esc(about)}</textarea></label><p class="small">Shares your question, answers${soreList().length ? ', sore areas' : ''}, routines and last 4 weeks of workouts with the app you pick. Nothing is sent before that.</p><details class="pc"><summary>See exactly what is shared</summary><pre id="cp"></pre></details><div class="stack">${navigator.share ? '<button class="btn main" value="share">Choose where to send it</button>' : ''}<button class="btn ${navigator.share ? '' : 'main'}" value="copy">Copy the text</button><button class="btn plain" value="">Cancel</button></div>`;
   $('details', dlg).ontoggle = () => { $('#cp').textContent = build(); };
   dlg.onclick = async e => {
     const b = e.target.closest('button'); if (!b) return; if (!b.value) return dlg.close('');
@@ -179,7 +184,7 @@ function askCoach(about = '') {
 const blank = warm => ({ w: null, r: null, rir: null, done: false, ...(warm ? { warm: true } : {}) });
 function entryFrom(it) { const sug = suggestion(it); return { exId: it.exId, repMin: it.repMin, repMax: it.repMax, rest: it.rest, step: it.step || 0, unit: it.unit || 'reps', assisted: isAssisted(look(it.exId) || GONE), sug, sets: [...Array.from({ length: it.warm || 0 }, () => blank(true)), ...Array.from({ length: it.sets }, () => blank())], note: '', hurt: false }; }
 function begin(r) {
-  state.active = { routineId: r?.id || null, name: r?.name || 'Workout', start: Date.now(), entries: [], rest: null, feel: {} };
+  state.active = { routineId: r?.id || null, name: r?.name || 'Workout', start: Date.now(), entries: [], rest: null, feel: {}, extra: [] };
   state.active.entries = (r?.items || []).map(entryFrom);
   save(); navigator.storage?.persist?.(); go('#/workout');
 }
@@ -252,14 +257,15 @@ function finish() {
   const changed = !r || shape(r.items) !== shape(a.entries);
   timer.stop(); timer.awake(false); state.workouts.push(w); if (r) state.lastRoutineId = r.id;
   const items = a.entries.map(e => ({ exId: e.exId, sets: real(e.sets).length || 1, warm: e.sets.filter(s => s.warm).length, repMin: e.repMin, repMax: e.repMax, rest: e.rest, step: e.step, unit: e.unit }));
-  state.active = null; const ok = save(); summary = { w, prs, items: changed ? items : null, rid: r?.id || null }; go('#/done'); if (!ok) toast(problem);
+  const extra = a.extra || []; state.active = null; const ok = save(); summary = { w, extra, prs, items: changed ? items : null, rid: r?.id || null }; go('#/done'); if (!ok) toast(problem);
 }
 let summary = null;
 function viewDone() {
   if (!summary) return viewTrain();
-  const { w, prs, items, rid } = summary, sets = w.entries.reduce((a, e) => a + real(e.sets).length, 0), vol = w.entries.reduce((a, e) => a + (e.unit === 'sec' ? 0 : real(e.sets).reduce((b, s) => b + s.w * s.r, 0)), 0);
+  const { w, extra, prs, items, rid } = summary, sets = w.entries.reduce((a, e) => a + real(e.sets).length, 0), vol = w.entries.reduce((a, e) => a + (e.unit === 'sec' ? 0 : real(e.sets).reduce((b, s) => b + s.w * s.r, 0)), 0);
   return top('Workout saved') + remind() + `<p class="lead">${n(sets, 'set')} in ${n(Math.max(1, Math.round((w.end - w.start) / 6e4)), 'minute')}${vol ? `, ${Math.round(vol).toLocaleString('en-GB')} kg lifted in total` : ''}.</p>
     ${prs.length ? `<p class="pr">New best: ${prs.map(p => esc(nameOf(p))).join(', ')}</p>` : ''}
+    ${extra.length ? `<section class="note"><p>Should the app ask about your ${listed(extra)} before the next workouts too?</p><div class="two-b">${btn('remember', 'Yes, ask me', 'main small')}</div></section>` : ''}
     <h2 class="sec">Next time</h2><ul class="nexts">${w.entries.map(e => { const s = suggestion({ ...e, sets: real(e.sets).length, step: (routine(rid)?.items.find(i => i.exId === e.exId) || {}).step || 0 }); return `<li><strong>${esc(nameOf(e.exId))}</strong><b class="${s.kind}">${s.sets.map(x => setText(x, e.unit)).join(', ')}</b>${s.kind === 'reps' ? '' : `<span>${esc(s.reason)}</span>`}</li>`; }).join('')}</ul>
     <div class="stack gap">${items ? btn('saveplan', rid ? 'Update the routine with today’s changes' : 'Save this as a routine', 'wide') : ''}${btn('coach', 'Ask my coach about it', 'plain wide')}<a class="btn main wide" href="#/">Done</a></div>`;
 }
@@ -407,9 +413,18 @@ const A = {
   },
   async swap(d) {
     const i = +d.i, e = state.active.entries[i]; if (e.sets.some(s => s.done) && !await ask('Swap this exercise?', 'The sets you ticked for it will be lost.', [{ label: 'Swap anyway', value: 1, cls: 'red' }, { label: 'Keep it', value: null }])) return;
-    picker = { type: 'swap', i, chosen: [], back: '#/workout' }; openPicker(feeling(e.exId) === 'bad' && soreIn(e.exId).includes('knees') ? 'hamstrings' : look(e.exId)?.prim[0]);
+    picker = { type: 'swap', i, chosen: [], back: '#/workout' }; const own = look(e.exId)?.prim[0] || '', safe = m => cat.search({ muscle: m }).some(x => !soreIn(x.id).length && x.cat === 'strength');
+    const legs = ['hamstrings', 'glutes', 'quadriceps', 'calves'], near = [own, ...(legs.includes(own) ? legs : []), ...(look(e.exId)?.sec || [])];
+    openPicker(feeling(e.exId) !== 'bad' ? own : near.find(safe) || '');
   },
-  feel(d) { const a = state.active; (a.feel ||= {})[d.a] = d.v; a.feelOpen = false; refreshActive(); render(); if (d.v === 'bad') toast('Suggestions are lighter now. You can also swap or skip those exercises.'); },
+  feel(d) { const a = state.active; (a.feel ||= {})[d.a] = d.v; a.feelOpen = false; refreshActive(); render(); },
+  painpick() {
+    const a = state.active, picked = new Set(a.extra || []), sets = Object.fromEntries(Object.entries(BODY).map(([k, l]) => [k, l.filter(x => !state.prefs.sore.includes(x))]));
+    dlg.innerHTML = `<h2>Where does it hurt?</h2>${chipSets(sets, 'none', [...picked])}<div class="stack"><button class="btn main" value="ok">Save</button><button class="btn plain" value="">Cancel</button></div>`;
+    dlg.onclick = e => { const c = e.target.closest('.chip'), b = e.target.closest('.btn'); if (c) { const v = c.dataset.v, on = !picked.has(v); if (on) picked.add(v); else picked.delete(v); c.setAttribute('aria-pressed', on); } else if (b) dlg.close(b.value); else if (e.target === dlg) dlg.close(''); };
+    dlg.onclose = () => { if (dlg.returnValue !== 'ok') return; a.feel ||= {}; for (const x of a.extra || []) if (!picked.has(x)) delete a.feel[x]; a.extra = AREAS.filter(x => picked.has(x)); refreshActive(); render(); scrollTo({ top: 0, behavior: 'instant' }); }; dlg.returnValue = ''; dlg.showModal();
+  },
+  remember() { state.prefs.sore = AREAS.filter(x => state.prefs.sore.includes(x) || summary.extra.includes(x)); summary.extra = []; save(); render(); toast('Saved. The app will ask before each workout.'); },
   feelopen() { state.active.feelOpen = true; render(); }, coach() { askCoach(); },
   async discard() { if (await ask('Discard this workout?', 'Everything you logged in it will be lost.', [{ label: 'Discard workout', value: 1, cls: 'red' }, { label: 'Keep going', value: null }])) { timer.stop(); state.active = null; save(); go('#/'); } },
   nudge(d) { timer.nudge(+d.d); tick(); }, skip() { timer.stop(); tick(); },

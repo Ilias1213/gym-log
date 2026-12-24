@@ -6,7 +6,7 @@ export function summary({ state, answers, question, name, find, plan, now = Date
   const p = state.prefs, recent = state.workouts.filter(w => now - w.start < 28 * DAY).slice(-12), a = state.active, L = [];
   L.push(`Next Set training summary, ${date(now)}`, '', `My question: ${question || 'Look at my training and tell me what to change, if anything.'}`, '', 'MY ANSWERS IN THE APP', ...answers.map(([q, v]) => `- ${q} ${v}`));
   L.push(`- Smallest jumps in kg: ${Object.entries(p.steps).map(([k, v]) => `${k} ${fmt(v)}`).join(', ')}. Bar ${fmt(p.bar)} kg.`);
-  if (a?.feel && Object.keys(a.feel).length) L.push(`- How I feel today: ${Object.entries(a.feel).map(([k, v]) => `${k} ${{ ok: 'fine', some: 'a bit off', bad: 'hurt' }[v]}`).join(', ')}`);
+  if (a?.feel && Object.keys(a.feel).length) L.push(`- Body check today: ${Object.entries(a.feel).map(([k, v]) => `${k} ${{ ok: 'fine', some: 'a bit off', bad: 'hurt' }[v]}`).join(', ')}`);
   L.push('', 'MY ROUTINES (in rotation order)');
   if (!state.routines.length) L.push('None yet.');
   for (const r of state.routines) { L.push(`${r.name}:`); for (const it of r.items) { const s = plan(it).sets[0]; L.push(`- ${name(it.exId)}: ${it.sets} sets of ${it.repMin} to ${it.repMax} ${it.unit === 'sec' ? 'seconds' : 'reps'}, rest ${it.rest}s${s && s.r ? `, app suggests ${one(s, it.unit)} next` : ''}`); } }

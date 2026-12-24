@@ -30,3 +30,10 @@ test('coach text holds the answers, the flags and nothing broken', () => {
   assert.ok(!/undefined|NaN|null|40kg/.test(t), t);
   assert.ok(summary({ state: sanitize({}), answers: [], question: '', name: String, find: () => null, plan: () => ({ sets: [] }) }).includes('None yet.'));
 });
+test('every body part is covered and matches something, but never everything', () => {
+  const lifts = [...db.values()].filter(x => x.cat === 'strength');
+  for (const a of AREAS) { const n = lifts.filter(x => areasOf(x, [a]).length).length; assert.ok(n > 5 && n < lifts.length * 0.6, `${a}: ${n}`); }
+  const on = (id, a) => assert.ok(areasOf(db.get(id), [a]).length, `${id} ${a}`), off = (id, a) => assert.ok(!areasOf(db.get(id), [a]).length, `${id} not ${a}`);
+  on('Seated_Calf_Raise', 'ankles'); on('Barbell_Bench_Press_-_Medium_Grip', 'chest'); on('Bent_Over_Barbell_Row', 'upper back'); on('Lying_Leg_Curls', 'hamstrings'); on('Crunches', 'abs'); on('Thigh_Adductor', 'groin'); on('Barbell_Curl', 'biceps');
+  off('Barbell_Curl', 'ankles'); off('Leg_Press', 'neck'); off('Crunches', 'elbows'); off('Barbell_Bench_Press_-_Medium_Grip', 'calves');
+});

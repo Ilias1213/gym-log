@@ -12,7 +12,7 @@ A gym log for your phone. Build routines, log each set, and see a suggested weig
 - Warm-up sets that are logged but never change your suggestions.
 - Finished exercises fold to one line, any exercise can be renamed, and the app reminds you to back up.
 - Seven questions decide how you progress. Change any answer in the Coach tab.
-- Sore areas: before a workout the app asks how they feel, and never adds weight there unless you say they are fine.
+- Body check: pick any part of the body that bothers you, or report a new pain during a workout. The app asks how it feels and never adds weight there unless you say it is fine.
 - "Ask my coach" puts your question and training into a text you can send to a coach or chat app of your choice.
 - Sets per muscle, history and personal bests.
 
