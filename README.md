@@ -1,0 +1,38 @@
+# Next Set
+
+A gym log for your phone. Build routines, log each set, and see a suggested weight and reps for the next one.
+
+**Install on Android:** open the app link in Chrome, tap the menu, then "Add to Home screen" or "Install app". It works offline after the first load.
+
+## What it does
+
+- 897 exercises with instructions, most with start and end photos. Search wger.de for more, or create your own.
+- During a workout, every set has a weight box and a reps box. Dashed blue numbers are suggestions: tap the tick to accept them, or type what you did.
+- Rest timer with sound and vibration, plus the plates to load on each side of the bar.
+- Six questions decide how you progress. Change any answer in the Coach tab.
+- Sets per muscle, history and personal bests.
+
+## Privacy, cost and security
+
+- No account, no server, no API key and nothing to pay. This repo contains no secrets.
+- Workouts stay in the phone's browser storage. Other people who open the link get their own empty app and cannot see yours.
+- A content security policy blocks outside scripts. The app contacts only wger.de (when you search online) and Europe PMC (new studies).
+- Only people with write access to this repo can change the app.
+- Clearing browser data deletes the log. Export a backup from the Coach tab.
+
+## How suggestions work
+
+The logic is in `js/engine.js`. The numbers it uses are in `data/science.json`, with their sources. To propose new rules, edit that file, raise `version`, and describe the change in `changes`. The app shows the update in the Coach tab and applies it only if you accept.
+
+Suggestions are general training guidance, not medical advice.
+
+## Development
+
+No build step. Serve the folder (`python3 -m http.server`) and open it. Run the tests with `node --test`.
+
+## Credits
+
+- Exercises and photos: [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), public domain (Unlicense)
+- Extra exercises: [wger](https://wger.de), CC-BY-SA, credited on each exercise
+- Studies: [Europe PMC](https://europepmc.org)
+- Font: Archivo, SIL Open Font License (`fonts/OFL.txt`)

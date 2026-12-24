@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "updated": "2026-12-24",
+  "changes": ["First version of the rules."],
+  "rules": {
+    "maxJump": 0.1,
+    "deload": 0.1,
+    "stallSessions": 3,
+    "gapHoldDays": 14,
+    "gapReduceDays": 28,
+    "weeklySets": 10,
+    "ranges": {
+      "size": { "compound": [6, 10, 150], "isolation": [10, 15, 90] },
+      "strength": { "compound": [3, 6, 180], "isolation": [8, 12, 120] },
+      "both": { "compound": [5, 8, 180], "isolation": [8, 12, 90] }
+    }
+  },
+  "principles": [
+    {
+      "title": "Adding reps and adding weight both work",
+      "app": "Your progression style is a real choice. In an 8 week trial on trained lifters, the two methods gave similar results, so pick the one you enjoy.",
+      "source": "Plotkin et al., PeerJ, 2022",
+      "url": "https://doi.org/10.7717/peerj.14142",
+      "kind": "study"
+    },
+    {
+      "title": "About 10 sets per muscle per week for growth",
+      "app": "The Progress tab counts your last 7 days against this. For strength, the same guideline suggests loads around 80% of your max for 2 to 3 sets.",
+      "source": "ACSM position stand, 2026",
+      "url": "https://acsm.org/resistance-training-guidelines-update-2026/",
+      "kind": "study"
+    },
+    {
+      "title": "Helper muscles count for half a set",
+      "app": "A bench press set counts as 1 for chest and 0.5 for triceps. More weekly sets keep helping, but each extra one helps less.",
+      "source": "Pelland et al., Sports Medicine, 2026",
+      "url": "https://doi.org/10.1007/s40279-025-02344-w",
+      "kind": "study"
+    },
+    {
+      "title": "Close to failure helps size more than strength",
+      "app": "Muscle growth improved as sets ended nearer failure. Strength gains were similar either way, so your effort setting matters most if size is the goal.",
+      "source": "Robinson et al., Sports Medicine, 2024",
+      "url": "https://doi.org/10.1007/s40279-024-02069-2",
+      "kind": "study"
+    },
+    {
+      "title": "Rest more than a minute",
+      "app": "Default rests start at 90 seconds. Resting over 60 seconds had a small benefit for growth, with no clear extra gain past 90. Heavy lifts get longer so your reps hold up.",
+      "source": "Singer et al., Frontiers in Sports and Active Living, 2024",
+      "url": "https://doi.org/10.3389/fspor.2024.1429789",
+      "kind": "study"
+    },
+    {
+      "title": "Small jumps, and a step back when stuck",
+      "app": "If the next weight is more than 10% heavier, you earn 2 extra reps first. After 3 sessions without progress, or 4 weeks away, the weight drops about 10%. These numbers are common coaching practice, not a study result.",
+      "kind": "practice"
+    }
+  ]
+}
