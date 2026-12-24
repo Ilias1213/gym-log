@@ -66,6 +66,21 @@ NEW = [
         "Push through your heels and raise your hips until your body is flat from shoulders to knees.",
         "Squeeze your glutes for a moment without arching your lower back, then lower slowly."],
         ["Hip Thrust Machine", "Glute Drive"], force="push"),
+    ex("one-arm-overhead-cable", "One-Arm Overhead Cable Triceps Extension", "cable", "triceps", [], [
+        "Set the cable low. Face away from it and hold the handle behind your head with one hand, elbow pointing up.",
+        "Keep your upper arm still and straighten your elbow until your arm is long.",
+        "Lower slowly until you feel a stretch in the triceps. Do all reps, then change arms."],
+        ["Single-Arm Overhead Cable Extension"], "isolation", "push"),
+    ex("tibialis-raise", "Tibialis Raise", "body only", "calves", [], [
+        "Lean your back against a wall with your feet a step in front of you and your legs straight.",
+        "Pull your toes up towards your shins as high as you can.",
+        "Lower slowly. Move your feet further from the wall to make it harder."],
+        ["Wall Tibialis Raise", "Shin Raise"], "isolation"),
+    ex("machine-glute-kickback", "Machine Glute Kickback", "machine", "glutes", ["hamstrings"], [
+        "Hold the handles, lean onto the pad and put one foot against the plate or roller.",
+        "Push your leg back and up until your hip is straight. Keep your lower back still.",
+        "Come back slowly without letting the weight rest. Do all reps, then change legs."],
+        ["Glute Kickback Machine", "Rear Kick Machine"], "isolation", "push"),
 ]
 ALT = {
     "Seated_Cable_Rows": ["Close-Grip Seated Cable Row", "Neutral-Grip Seated Cable Row", "V-Bar Seated Cable Row"],
