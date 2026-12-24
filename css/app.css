@@ -107,3 +107,17 @@ button.no{height:48px;padding:0;border:0;background:none;text-align:center}.set 
 :root{--m1:#4A5F92;--m2:#6C8AD0;--m3:#8FB0FF}.light{--m1:#B9C9F0;--m2:#6F8FDD;--m3:#1547C4}
 .maps{display:flex;justify-content:center;gap:28px;padding:16px 0 8px}.maps .bm{width:116px;height:232px}.drawn{background:var(--card)}.drawn .bm{width:100%;height:100%}
 .key{display:flex;justify-content:center;align-items:center;gap:6px;font-size:13px;color:var(--mut);margin-bottom:8px}.key i{width:14px;height:14px;border-radius:3px;margin-left:12px}.key .l1{background:var(--m1)}.key .l2{background:var(--m2)}.key .l3{background:var(--m3)}
+/* supersets: each partner keeps its letter and colour everywhere */
+:root{--cA:#8FB0FF;--cB:#FF9EC4;--cC:#6FE0DA;--cD:#E0B0FF}.light{--cA:#1547C4;--cB:#B0246E;--cC:#0B7A75;--cD:#7A2FB0}
+.lA,.ssA{--c:var(--cA)}.lB,.ssB{--c:var(--cB)}.lC,.ssC{--c:var(--cC)}.lD,.ssD,.lE,.lF,.lG,.lH,.ssE,.ssF,.ssG,.ssH{--c:var(--cD)}
+.lt{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;background:var(--c);color:var(--on);font-size:13px;font-weight:800;vertical-align:1px}
+.ssh{display:flex;align-items:center;gap:8px;padding:0 16px 12px;font-size:14px;color:var(--mut)}.ssh svg{width:18px;height:18px;color:var(--ink)}.ssh strong{color:var(--ink);font-size:15px}
+.ssx .xh h2{color:var(--c)}.ssx .xh+.xh,.ssx .nt+.xh,.ssx .why~.xh{margin-top:12px}.ssx .why{margin-top:6px}
+.round{position:relative;padding:4px 0}.round>p{font-size:13px;color:var(--mut);padding:4px 16px 2px 22px}.round .set:not(.head):nth-child(odd){background:none}.round .set.ok:not(.head){background:var(--okrow)}.round+.round{border-top:1px dashed var(--line)}
+.ssx .sq::placeholder{color:var(--c)}.round .lt{position:relative;z-index:1}.tied::before{content:"";position:absolute;left:29px;top:54px;bottom:28px;width:2px;background:var(--mut)}
+.ssx .set.cur{box-shadow:inset 4px 0 var(--c);background:var(--row)!important}
+.ms{flex:1;min-width:0;display:grid;gap:8px}.mr{display:flex;align-items:center;gap:12px}.mini.ssx button{padding-top:12px;padding-bottom:12px}
+.lnk{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:44px;margin-top:6px;border:0;background:none;color:var(--mut);font-size:14px}.lnk svg{width:18px;height:18px}.lnk[aria-pressed=true]{color:var(--ink);font-weight:650}
+.edit>.tie{border-left:4px solid var(--c);padding-left:12px;margin-left:-16px}.edit>.more-tie{border-top:0;padding-top:0}.tie .eh a{color:var(--c)}
+.plan .lk{border-left:0}.plan .lk span::after{content:" +";color:var(--mut);font-weight:700}
+@media (max-width:350px){.tied::before{left:23px}}

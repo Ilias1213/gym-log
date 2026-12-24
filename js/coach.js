@@ -9,11 +9,11 @@ export function summary({ state, answers, question, name, find, plan, now = Date
   if (a?.feel && Object.keys(a.feel).length) L.push(`- Body check today: ${Object.entries(a.feel).map(([k, v]) => `${k} ${{ ok: 'fine', some: 'a bit off', bad: 'hurt' }[v]}`).join(', ')}`);
   L.push('', 'MY ROUTINES (in rotation order)');
   if (!state.routines.length) L.push('None yet.');
-  for (const r of state.routines) { L.push(`${r.name}:`); for (const it of r.items) { const s = plan(it).sets[0]; L.push(`- ${name(it.exId)}: ${it.sets} sets of ${it.repMin} to ${it.repMax} ${it.unit === 'sec' ? 'seconds' : 'reps'}, rest ${it.rest}s${s && s.r ? `, app suggests ${one(s, it.unit)} next` : ''}`); } }
+  for (const r of state.routines) { L.push(`${r.name}:`); for (const it of r.items) { const s = plan(it).sets[0]; L.push(`- ${name(it.exId)}: ${it.sets} sets of ${it.repMin} to ${it.repMax} ${it.unit === 'sec' ? 'seconds' : 'reps'}, rest ${it.rest}s${s && s.r ? `, app suggests ${one(s, it.unit)} next` : ''}${it.link ? ' (superset with the next one)' : ''}`); } }
   if (a) { L.push('', `WORKOUT IN PROGRESS: ${a.name}`); for (const e of a.entries) L.push(`- ${name(e.exId)}: ${e.sets.filter(s => s.done && !s.warm).map(s => one(s, e.unit)).join(', ') || 'not started'}`); }
   L.push('', `WORKOUTS, LAST 4 WEEKS (${recent.length} shown, warm-ups left out)`);
   if (!recent.length) L.push('None yet.');
-  for (const w of recent) { L.push(`${date(w.start)}, ${w.name}, ${Math.max(1, Math.round((w.end - w.start) / 6e4))} min:`); for (const e of w.entries) L.push(`- ${name(e.exId)}: ${real(e).map(s => one(s, e.unit)).join(', ')}${e.hurt ? ' [it hurt]' : ''}${e.easy ? ' [kept easy, sore area]' : ''}${e.note ? ` [note: ${e.note.replace(/\s+/g, ' ').slice(0, 160)}]` : ''}`); }
+  for (const w of recent) { L.push(`${date(w.start)}, ${w.name}, ${Math.max(1, Math.round((w.end - w.start) / 6e4))} min:`); for (const e of w.entries) L.push(`- ${name(e.exId)}: ${real(e).map(s => one(s, e.unit)).join(', ')}${e.hurt ? ' [it hurt]' : ''}${e.easy ? ' [kept easy, sore area]' : ''}${e.link ? ' [superset with the next one]' : ''}${e.note ? ` [note: ${e.note.replace(/\s+/g, ' ').slice(0, 160)}]` : ''}`); }
   const first = {}, latest = {};
   for (const w of state.workouts) if (now - w.start < 84 * DAY) for (const e of w.entries) { if (e.unit === 'sec' || e.easy) continue; const m = Math.max(0, ...real(e).filter(s => s.w > 0).map(s => e1rm(s.w, s.r, s.rir || 0))); if (m) { first[e.exId] ??= m; latest[e.exId] = m; } }
   const moved = Object.keys(latest).filter(k => Math.round(first[k]) !== Math.round(latest[k]));

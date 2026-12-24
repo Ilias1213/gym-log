@@ -17,7 +17,7 @@ export const safeUrl = u => { try { const x = new URL(u); return x.protocol === 
 function item(x) {
   x = obj(x); const exId = id(x.exId); if (!exId) return null;
   const repMin = Math.round(num(x.repMin, 1, 7200, 6));
-  return { exId, sets: Math.round(num(x.sets, 1, 12, 3)), repMin, repMax: Math.max(repMin, Math.round(num(x.repMax, 1, 7200, 10))), rest: Math.round(num(x.rest, 0, 900, 120)), step: num(x.step, 0, 100, 0), warm: Math.round(num(x.warm, 0, 4, 0)), unit: pick(x.unit, ['reps', 'sec'], 'reps') };
+  return { exId, sets: Math.round(num(x.sets, 1, 12, 3)), repMin, repMax: Math.max(repMin, Math.round(num(x.repMax, 1, 7200, 10))), rest: Math.round(num(x.rest, 0, 900, 120)), step: num(x.step, 0, 100, 0), warm: Math.round(num(x.warm, 0, 4, 0)), unit: pick(x.unit, ['reps', 'sec'], 'reps'), ...(x.link === true ? { link: true } : {}) };
 }
 const set = s => { s = obj(s); return { w: num(s.w, 0, 2000, 0), r: Math.round(num(s.r, 0, 7200, 0)), ...(typeof s.rir === 'number' ? { rir: num(s.rir, 0, 10, 0) } : {}), ...(s.warm === true ? { warm: true } : {}) }; };
 export function exercise(x) {
@@ -36,7 +36,7 @@ export function sanitize(x) {
   s.routines = arr(x.routines, 100).map(r => { r = obj(r); return { id: id(r.id) || uid(), name: str(r.name, 60, 'Routine') || 'Routine', items: arr(r.items, 60).map(item).filter(Boolean) }; });
   s.workouts = arr(x.workouts, 20000).map(w => {
     w = obj(w); const start = num(w.start, 1, 4e12, 0); if (!start) return null;
-    const entries = arr(w.entries, 80).map(e => { const it = item(e); if (!it) return null; const sets = arr(e.sets, 40).map(set).filter(q => q.r > 0); return sets.some(q => !q.warm) ? { exId: it.exId, repMin: it.repMin, repMax: it.repMax, unit: it.unit, hurt: e.hurt === true, ...(e.easy === true ? { easy: true } : {}), note: str(e.note, 500), sets } : null; }).filter(Boolean);
+    const entries = arr(w.entries, 80).map(e => { const it = item(e); if (!it) return null; const sets = arr(e.sets, 40).map(set).filter(q => q.r > 0); return sets.some(q => !q.warm) ? { exId: it.exId, repMin: it.repMin, repMax: it.repMax, unit: it.unit, hurt: e.hurt === true, ...(e.link === true ? { link: true } : {}), ...(e.easy === true ? { easy: true } : {}), note: str(e.note, 500), sets } : null; }).filter(Boolean);
     return entries.length ? { id: id(w.id) || uid(), routineId: id(w.routineId), name: str(w.name, 60, 'Workout'), start, end: Math.max(start, num(w.end, 1, 4e12, start)), entries } : null;
   }).filter(Boolean).sort((a, b) => a.start - b.start);
   s.lastRoutineId = id(x.lastRoutineId);
