@@ -46,7 +46,7 @@ No build step. Serve the folder (`python3 -m http.server`) and open it. After ch
 - Exercises and photos: [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), public domain (Unlicense)
 - More exercises: names, muscles and instructions from [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), MIT. Its images and GIFs are (c) Gym visual and are not used here
 - Exercise nicknames: exercise data by [MoveKit](https://movekit.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Names were filtered and merged. No MoveKit videos or images are used
-- Body map: shapes from [react-body-highlighter](https://github.com/GV79/react-body-highlighter), MIT
+- Body map: shapes from [react-native-body-highlighter](https://github.com/HichamELBSI/react-native-body-highlighter), MIT
 - Full licence texts: `LICENSES.md`
 - Extra exercises: [wger](https://wger.de), CC-BY-SA, credited on each exercise
 - Studies: [Europe PMC](https://europepmc.org)

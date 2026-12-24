@@ -32,12 +32,12 @@ SOFTWARE.
 
 Exercise data by MoveKit (https://movekit.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The `alt` names in `data/exercises.json` come from its aliases, filtered and merged. Its videos and posters are excluded from that licence and are not used here.
 
-## Body map shapes: GV79/react-body-highlighter
+## Body map shapes: HichamELBSI/react-native-body-highlighter
 
 ```
 MIT License
 
-Copyright (c) 2020 GV79
+Copyright (c) 2022 ELABBASSI Hicham
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -55,7 +55,8 @@ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
 AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.```
+SOFTWARE.
+```
 
 ## Exercises and photos: yuhonas/free-exercise-db
 

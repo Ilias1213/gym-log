@@ -1,6 +1,6 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import { usesBody, lifted, power, bodyAt, sinceEasy, easySets, weeklyDays, suggest, DEFAULT_PREFS } from '../js/engine.js';
-import { review, tired, applyReview } from '../js/review.js'; import { sanitize } from '../js/store.js'; import { bodyMap, bodyThumb } from '../js/bodymap.js';
+import { review, tired, applyReview } from '../js/review.js'; import { sanitize } from '../js/store.js'; import { bodyMap, bodyThumb } from '../js/bodymap.js'; import { FRONT, BACK } from '../js/bodyshapes.js'; import { MUSCLES } from '../js/engine.js';
 const DAY = 864e5, now = new Date(2026, 11, 24, 12).getTime(), ex = (name, eq = 'other', prim = ['chest'], sec = []) => ({ id: name.replace(/\W/g, ''), name, eq, prim, sec, cat: 'strength', mech: 'compound' });
 const pull = ex('Pull-Up', 'body only', ['lats'], ['biceps']), bench = ex('Bench Press', 'barbell', ['chest'], ['triceps']), S = (w, r, n = 3) => Array.from({ length: n }, () => ({ w, r }));
 
@@ -55,3 +55,8 @@ test('a hostile backup cannot smuggle in names the app does not know', () => {
   assert.deepEqual(s.prefs.priority, ['biceps']); assert.deepEqual(s.custom.a.prim, ['chest']); assert.deepEqual(s.custom.a.sec, []);
 });
 test('body maps ignore names that are not muscles', () => { for (const m of ['constructor', '__proto__', 'toString', '']) { assert.ok(bodyMap({ [m]: 3 }).startsWith('<')); assert.equal(typeof bodyThumb({ prim: [m], sec: [] }), 'string'); } });
+test('every muscle has its own shape, on both sides of the body', () => {
+  const xs = d => d.split('M').slice(1).map(p => parseFloat(p));
+  for (const m of MUSCLES) { const both = [[FRONT, 362], [BACK, 1084]].filter(([s]) => s[m]); assert.ok(both.length, m); for (const [s, mid] of both) { const x = xs(s[m]); if (m === 'neck') continue; assert.equal(x.filter(v => v < mid).length, x.filter(v => v > mid).length, m); } }
+  const all = bodyMap({}, { tap: true }); for (const m of MUSCLES) assert.ok(all.includes(`data-m="${m}"`), m); assert.ok(!bodyMap({}).includes('data-act'));
+});
