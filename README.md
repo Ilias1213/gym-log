@@ -15,6 +15,9 @@ A gym log for your phone. Build routines, log each set, and see a suggested weig
 - Finished exercises fold to one line, any exercise can be renamed, and the app reminds you to back up.
 - Seven questions decide how you progress. Change any answer in the Coach tab.
 - Body check: pick any part of the body that bothers you, or report a new pain during a workout. The app asks how it feels and never adds weight there unless you say it is fine.
+- Supersets: join two or more exercises and do them round by round, with one rest after each round.
+- Body maps: what a routine works, your last 7 days, and all your routines together.
+- Bring in your history from Hevy, Strong or FitNotes (CSV export), with your routines.
 - Routine check: after about 3 weeks, at most two suggestions a week to add a set, remove a set or swap an exercise. You accept or decline each one.
 - "Ask my coach" puts your question and training into a text you can send to a coach or chat app of your choice.
 - Sets per muscle, history and personal bests.
@@ -41,6 +44,7 @@ No build step. Serve the folder (`python3 -m http.server`) and open it. After ch
 
 - Exercises and photos: [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), public domain (Unlicense)
 - More exercises: names, muscles and instructions from [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), MIT. Its images and GIFs are (c) Gym visual and are not used here
+- Exercise nicknames: exercise data by [MoveKit](https://movekit.com), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Names were filtered and merged. No MoveKit videos or images are used
 - Body map: shapes from [react-body-highlighter](https://github.com/GV79/react-body-highlighter), MIT
 - Full licence texts: `LICENSES.md`
 - Extra exercises: [wger](https://wger.de), CC-BY-SA, credited on each exercise

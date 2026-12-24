@@ -28,6 +28,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Exercise nicknames: movekit-dev/exercise-database
+
+Exercise data by MoveKit (https://movekit.com), licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The `alt` names in `data/exercises.json` come from its aliases, filtered and merged. Its videos and posters are excluded from that licence and are not used here.
+
 ## Body map shapes: GV79/react-body-highlighter
 
 ```

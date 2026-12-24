@@ -121,3 +121,8 @@ button.no{height:48px;padding:0;border:0;background:none;text-align:center}.set 
 .edit>.tie{border-left:4px solid var(--c);padding-left:12px;margin-left:-16px}.edit>.more-tie{border-top:0;padding-top:0}.tie .eh a{color:var(--c)}
 .plan .lk{border-left:0}.plan .lk span::after{content:" +";color:var(--mut);font-weight:700}
 @media (max-width:350px){.tied::before{left:23px}}
+.rt-a{display:flex!important;align-items:center;gap:12px}.mm{display:flex!important;flex:none;gap:2px;width:58px}.mm .bm{width:28px;height:56px}
+.sum{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;color:var(--mut)}.sum b{color:var(--ink)}.gaps{margin:4px 0 8px}
+.seg{display:flex;gap:4px;padding:4px;background:var(--card);border-radius:10px;margin:8px 0}.seg button{flex:1;min-height:44px;border:0;border-radius:7px;background:none;font-weight:600;font-size:15px;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink)}
+.imx li{padding:8px 0}.im{flex:1;min-width:0}.im>span{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:15px;color:var(--mut)}.im .thumb{width:32px;height:32px}
+.credits{margin-top:24px;font-size:13px;color:var(--mut)}.aka{text-align:center;margin:6px 0 0}

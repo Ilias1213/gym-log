@@ -1,8 +1,8 @@
 // Offline support. Each release is downloaded completely, then swapped in at once.
 // VERSION is a fingerprint of the app files: run `node tools/stamp.mjs` after any change.
-const VERSION = '3cf57c01242c';
+const VERSION = '8f33c107eae2';
 const APP = 'nextset-app-' + VERSION, PICS = 'nextset-pics';
-const SHELL = ['./', 'css/app.css', 'fonts/archivo.woff2', 'manifest.webmanifest', 'icons/192.png', 'data/exercises.json', 'data/science.json', 'js/main.js', 'js/engine.js', 'js/store.js', 'js/catalog.js', 'js/science.js', 'js/timer.js', 'js/body.js', 'js/coach.js', 'js/review.js', 'js/bodymap.js', 'js/superset.js'];
+const SHELL = ['./', 'css/app.css', 'fonts/archivo.woff2', 'manifest.webmanifest', 'icons/192.png', 'data/exercises.json', 'data/science.json', 'js/main.js', 'js/engine.js', 'js/store.js', 'js/catalog.js', 'js/science.js', 'js/timer.js', 'js/body.js', 'js/coach.js', 'js/review.js', 'js/bodymap.js', 'js/superset.js', 'js/import.js'];
 self.addEventListener('install', e => e.waitUntil((async () => {
   const c = await caches.open(APP);
   await Promise.all(SHELL.map(async u => { const r = await fetch(`${u}?v=${VERSION}`, { cache: 'reload' }); if (!r.ok) throw new Error(u); await c.put(u, r); }));

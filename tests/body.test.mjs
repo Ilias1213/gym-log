@@ -39,5 +39,5 @@ test('every body part is covered and matches something, but never everything', (
 });
 test('the exercise list is clean', () => {
   const all = [...db.values()]; assert.ok(all.length > 1800); assert.equal(new Set(JSON.parse(readFileSync(new URL('../data/exercises.json', import.meta.url))).map(x => x.id)).size, all.length);
-  for (const x of all) { assert.match(x.id, /^[\w.\-]{1,120}$/); assert.ok(x.name && x.eq && x.cat && Array.isArray(x.prim) && Array.isArray(x.sec), x.id); assert.ok(!/<|gymvisual|https?:/i.test(JSON.stringify(x)), x.id); assert.ok(x.prim.length || x.cat === 'cardio', x.id); }
+  for (const x of all) { assert.match(x.id, /^[\w.\-]{1,120}$/); assert.ok(x.name && x.eq && x.cat && Array.isArray(x.prim) && Array.isArray(x.sec), x.id); assert.ok(!/<|gymvisual|https?:/i.test(JSON.stringify(x)), x.id); assert.ok(x.prim.length || x.cat === 'cardio', x.id); assert.ok(!x.alt || (x.alt.length <= 8 && x.alt.every(a => typeof a === 'string' && a)), x.id); }
 });

@@ -213,6 +213,12 @@ export function plates(weight, bar) {
   return side > 0.001 ? null : out;
 }
 
+/** Sets per muscle for a list of { exId, n }. Helper muscles count as half. */
+export function countSets(list, find) {
+  const m = {}, add = (k, v) => { m[k] = (Object.hasOwn(m, k) ? m[k] : 0) + v; };
+  for (const { exId, n } of list) { const ex = find(exId); if (!ex || ex.cat === 'stretching' || ex.cat === 'cardio') continue; ex.prim.forEach(p => add(p, n)); ex.sec.forEach(p => add(p, n / 2)); }
+  return m;
+}
 export function weeklySets(workouts, find, now = Date.now()) {
   const m = {};
   for (const w of workouts) if (now - w.start < 7 * DAY) for (const e of w.entries) {
