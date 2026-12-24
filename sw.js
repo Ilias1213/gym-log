@@ -1,16 +1,22 @@
-// Offline support. App files: use the saved copy, refresh it in the background.
-const APP = 'nextset-app', PICS = 'nextset-pics';
-const SHELL = ['./', 'css/app.css', 'fonts/archivo.woff2', 'manifest.webmanifest', 'icons/192.png', 'data/exercises.json', 'data/science.json', ...['main', 'engine', 'store', 'catalog', 'science', 'timer'].map(f => `js/${f}.js`)];
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(APP).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))); });
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+// Offline support. Each release is downloaded completely, then swapped in at once.
+// VERSION is a fingerprint of the app files: run `node tools/stamp.mjs` after any change.
+const VERSION = 'bc3f48641ebd';
+const APP = 'nextset-app-' + VERSION, PICS = 'nextset-pics';
+const SHELL = ['./', 'css/app.css', 'fonts/archivo.woff2', 'manifest.webmanifest', 'icons/192.png', 'data/exercises.json', 'data/science.json', 'js/main.js', 'js/engine.js', 'js/store.js', 'js/catalog.js', 'js/science.js', 'js/timer.js'];
+self.addEventListener('install', e => e.waitUntil((async () => {
+  const c = await caches.open(APP);
+  await Promise.all(SHELL.map(async u => { const r = await fetch(`${u}?v=${VERSION}`, { cache: 'reload' }); if (!r.ok) throw new Error(u); await c.put(u, r); }));
+  await self.skipWaiting();
+})()));
+self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('nextset-app') && k !== APP) await caches.delete(k); await self.clients.claim(); })()));
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
-  if (url.pathname.includes('/img/ex/')) return e.respondWith(caches.open(PICS).then(async c => { const hit = await c.match(e.request); if (hit) return hit; const r = await fetch(e.request); if (r.ok) c.put(e.request, r.clone()); return r; }));
-  const key = e.request.mode === 'navigate' ? './' : e.request;
-  const fresh = fetch(e.request.mode === 'navigate' ? './' : e.request, { cache: 'no-cache' }).then(async r => { if (r.ok) (await caches.open(APP)).put(key, r.clone()); return r; });
-  if (url.pathname.endsWith('science.json')) return e.respondWith(fresh.catch(() => caches.match(key)));
-  e.waitUntil(fresh.catch(() => {}));
-  e.respondWith(caches.match(key).then(hit => hit || fresh));
+  e.respondWith((async () => {
+    if (url.pathname.includes('/img/ex/')) { const c = await caches.open(PICS), hit = await c.match(e.request); if (hit) return hit; const r = await fetch(e.request); if (r.ok) c.put(e.request, r.clone()); return r; }
+    const c = await caches.open(APP), key = e.request.mode === 'navigate' ? './' : url.pathname;
+    if (url.pathname.endsWith('science.json')) { try { const r = await fetch(e.request, { cache: 'no-cache' }); if (r.ok) { c.put(key, r.clone()); return r; } } catch {} }
+    return (await c.match(key)) || fetch(e.request);
+  })());
 });
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(self.clients.matchAll({ type: 'window' }).then(l => (l[0] ? l[0].focus() : self.clients.openWindow('./#/workout')))); });

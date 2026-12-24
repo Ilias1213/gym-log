@@ -11,3 +11,4 @@ test('the page only talks to the two free databases', () => {
   assert.deepEqual([...new Set(csp.match(/https:\/\/[^\s;]+/g))].sort(), ['https://wger.de', 'https://www.ebi.ac.uk']);
   assert.ok(!/unsafe-(inline|eval)/.test(csp));
 });
+test('sw.js carries the current release fingerprint', () => { execSync('node tools/stamp.mjs --check', { cwd: root }); });

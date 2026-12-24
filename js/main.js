@@ -383,4 +383,4 @@ setInterval(() => { const im = document.querySelectorAll('.demo img'); if (im.le
 
 load();
 Promise.allSettled([cat.loadCatalog(), sci.loadRules()]).then(([c]) => { if (c.status === 'rejected') { app.innerHTML = '<p class="boot">The exercise list did not load. Check your connection and open the app again.</p>'; return; } render(); timer.resume(); });
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

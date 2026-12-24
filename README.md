@@ -28,7 +28,7 @@ Suggestions are general training guidance, not medical advice.
 
 ## Development
 
-No build step. Serve the folder (`python3 -m http.server`) and open it. Run the tests with `node --test`.
+No build step. Serve the folder (`python3 -m http.server`) and open it. After changing app files, run `node tools/stamp.mjs` so phones pick up the update, then `node --test`.
 
 ## Credits
 
