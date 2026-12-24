@@ -8,7 +8,7 @@ A gym log for your phone. Build routines, log each set, and see a suggested weig
 
 ## What it does
 
-- 897 exercises with instructions, most with start and end photos. Search wger.de for more, or create your own.
+- 1,865 exercises with instructions. Most common ones have start and end photos, and every one shows the muscles it works on a body map. Search wger.de for more, or create your own.
 - During a workout, each exercise is a simple table. Blue numbers are suggestions: tap the tick to accept them, or type what you did.
 - Rest timer with sound and vibration, plus the plates to load on each side of the bar.
 - Warm-up sets that are logged but never change your suggestions.
@@ -40,6 +40,9 @@ No build step. Serve the folder (`python3 -m http.server`) and open it. After ch
 ## Credits
 
 - Exercises and photos: [Free Exercise DB](https://github.com/yuhonas/free-exercise-db), public domain (Unlicense)
+- More exercises: names, muscles and instructions from [exercises-dataset](https://github.com/hasaneyldrm/exercises-dataset), MIT. Its images and GIFs are (c) Gym visual and are not used here
+- Body map: shapes from [react-body-highlighter](https://github.com/GV79/react-body-highlighter), MIT
+- Full licence texts: `LICENSES.md`
 - Extra exercises: [wger](https://wger.de), CC-BY-SA, credited on each exercise
 - Studies: [Europe PMC](https://europepmc.org)
 - Font: Archivo, SIL Open Font License (`fonts/OFL.txt`)

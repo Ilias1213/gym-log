@@ -25,7 +25,7 @@ export const e1rm = (w, r, rir = 0) => (r + rir <= 1 ? w : w * (1 + (r + rir) / 
 export const repsAt = (max, w, rir = 0) => Math.floor((max / w - 1) * 30 - rir + 1e-6);
 
 export const isBodyweight = ex => ex.eq === 'body only' || /\b(pull-?ups?|chin-?ups?|dips?)\b/i.test(ex.name) && !/machine|cable|assist/i.test(ex.name + ex.eq);
-export const isAssisted = ex => /assisted/i.test(ex.name);
+export const isAssisted = ex => /assisted/i.test(ex.name) && /pull-?up|chin-?up|\bdips?\b/i.test(ex.name); // here the weight is help: less is harder
 export function stepFor(ex, item, prefs) {
   if (item.step > 0) return item.step;
   const s = prefs.steps, e = ex.eq;

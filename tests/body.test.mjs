@@ -37,3 +37,7 @@ test('every body part is covered and matches something, but never everything', (
   on('Seated_Calf_Raise', 'ankles'); on('Barbell_Bench_Press_-_Medium_Grip', 'chest'); on('Bent_Over_Barbell_Row', 'upper back'); on('Lying_Leg_Curls', 'hamstrings'); on('Crunches', 'abs'); on('Thigh_Adductor', 'groin'); on('Barbell_Curl', 'biceps');
   off('Barbell_Curl', 'ankles'); off('Leg_Press', 'neck'); off('Crunches', 'elbows'); off('Barbell_Bench_Press_-_Medium_Grip', 'calves');
 });
+test('the exercise list is clean', () => {
+  const all = [...db.values()]; assert.ok(all.length > 1800); assert.equal(new Set(JSON.parse(readFileSync(new URL('../data/exercises.json', import.meta.url))).map(x => x.id)).size, all.length);
+  for (const x of all) { assert.match(x.id, /^[\w.\-]{1,120}$/); assert.ok(x.name && x.eq && x.cat && Array.isArray(x.prim) && Array.isArray(x.sec), x.id); assert.ok(!/<|gymvisual|https?:/i.test(JSON.stringify(x)), x.id); assert.ok(x.prim.length || x.cat === 'cardio', x.id); }
+});

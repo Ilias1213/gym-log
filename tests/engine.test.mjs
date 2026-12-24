@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { suggest, liveTargets, plates, weeklySets, DEFAULT_PREFS } from '../js/engine.js';
+import { isAssisted, suggest, liveTargets, plates, weeklySets, DEFAULT_PREFS } from '../js/engine.js';
 
 const DAY = 864e5, NOW = 1e12;
 const P = o => ({ ...structuredClone(DEFAULT_PREFS), ...o });
@@ -190,4 +190,8 @@ test('later sets follow what you really lifted', () => {
   const e = { unit: 'reps', repMin: 6, repMax: 10, sug: { sets: [{ w: 62.5, r: 8 }, { w: 62.5, r: 8 }, { w: 62.5, r: 7 }] }, sets: [{ w: 102.5, r: 8, done: true }, { w: null, r: null }, { w: null, r: null }] };
   assert.deepEqual(liveTargets(e, 2.5, DEFAULT_PREFS).slice(1), [{ w: 102.5, r: 8 }, { w: 102.5, r: 7 }]);
   e.sets[0].r = null; assert.ok(liveTargets(e, 2.5, DEFAULT_PREFS)[1].r >= 1);
+});
+test('only pull-up and dip machines count the weight as help', () => {
+  for (const n of ['Assisted Pull-Up', 'Band Assisted Pull-Up', 'Assisted Chest Dip (kneeling)', 'Machine Assisted Chin-Up']) assert.ok(isAssisted({ name: n, eq: 'machine' }), n);
+  for (const n of ['Assisted Sit-Up', 'Cable Assisted Inverse Leg Curl', 'Pull-Ups', 'Triceps Dips']) assert.ok(!isAssisted({ name: n, eq: 'other' }), n);
 });

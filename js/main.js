@@ -6,6 +6,7 @@ import * as timer from './timer.js';
 import { AREAS, BODY, listed, areasOf, worst, suggestFor } from './body.js';
 import { summary as coachText } from './coach.js';
 import { review, applyReview } from './review.js';
+import { bodyMap, bodyThumb, levelsOf } from './bodymap.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app'), restBar = $('#rest'), nav = $('#nav'), dlg = $('#dlg');
@@ -46,7 +47,7 @@ const suggestion = item => suggestFor({ item, ex: look(item.exId) || GONE, histo
 const range = it => (it.unit === 'sec' ? `${it.repMin} to ${it.repMax} s` : it.repMin === it.repMax ? `${it.repMin} reps` : `${it.repMin} to ${it.repMax} reps`);
 const setText = (s, unit) => (unit === 'sec' ? `${s.w ? fmt(s.w) + ' kg, ' : ''}${s.r} s` : s.w ? `${fmt(s.w)} × ${s.r}` : n(s.r, 'rep'));
 const picture = (ex, i = 0) => (ex?.img > i ? `img/ex/${encodeURIComponent(ex.id)}-${i}.webp` : ex?.pics?.[i] || '');
-const thumb = ex => { const p = picture(ex); return `<span class="thumb">${p ? `<img src="${esc(p)}" alt="" loading="lazy" width="56" height="56">` : icon('train')}</span>`; };
+const thumb = ex => { const p = picture(ex); return `<span class="thumb ${p ? '' : 'drawn'}">${p ? `<img src="${esc(p)}" alt="" loading="lazy" width="56" height="56">` : bodyThumb(ex || GONE) || icon('train')}</span>`; };
 
 // ---------- questionnaire ----------
 const strip = a => `<span class="strip">${a.map(x => `<b>${x}</b>`).join('')}</span>`;
@@ -163,6 +164,7 @@ function viewExercise(id) {
   const on = picker?.chosen.includes(id);
   return `<header class="top">${ib('goback', 'back', 'Back')}<h1>${esc(nameOf(id))}</h1>${ib('rename', 'edit', 'Rename', `data-id="${esc(id)}"`)}</header>
     ${pics.length ? `<button class="demo" data-act="flip" aria-label="Switch between start and end position">${pics.map((p, i) => `<img src="${esc(p)}" alt="${i ? 'End' : 'Start'} position" class="${i ? '' : 'on'}">`).join('')}</button>` : ''}
+    ${ex.prim.length ? `<div class="maps">${bodyMap(levelsOf(ex))}</div>` : ''}
     <p class="tags">${ex.prim.map(m => `<b>${esc(cap(m))}</b>`).join('')}${ex.sec.map(m => `<span>${esc(cap(m))}</span>`).join('')}</p>
     <div class="stack">${picker ? btn('pickback', on ? 'Remove from selection' : picker.type === 'swap' ? 'Swap to this' : 'Select this exercise', 'main wide', `data-id="${esc(id)}"`) : ''}<a class="btn wide" href="${esc(cat.videoSearch(ex))}" target="_blank" rel="noopener noreferrer">${icon('play')} Watch form videos on YouTube</a></div>
     ${ex.video ? `<video controls preload="none" playsinline src="${esc(ex.video)}"></video>` : ''}
@@ -301,7 +303,7 @@ function viewProgress() {
   const ms = [...new Set([...pr, ...Object.keys(m).sort((a, b) => m[b] - m[a])])], max = Math.max(goal * 1.5, ...Object.values(m), 1);
   let h = top('Progress');
   if (!state.workouts.length) return h + '<section class="empty"><h2>Nothing logged yet</h2><p>Finish a workout and your sets per muscle, history and personal bests show up here.</p></section>';
-  h += `<h2 class="sec">Sets per muscle, last 7 days</h2><p class="muted small">The line marks ${goal} sets, a good weekly aim for growth. Helper muscles count as half.</p><div class="bars">${ms.map(k => `<div class="${(m[k] || 0) >= goal ? 'hit' : ''}"><span>${esc(cap(k))}${pr.includes(k) ? ' ★' : ''}</span><i><u data-w="${Math.min(100, (m[k] || 0) / max * 100)}"></u><s data-l="${goal / max * 100}"></s></i><b>${fmt(m[k] || 0)}</b></div>`).join('') || '<p class="muted">No sets in the last 7 days.</p>'}</div>`;
+  h += `<h2 class="sec">Sets per muscle, last 7 days</h2><p class="muted small">The line marks ${goal} sets, a good weekly aim for growth. Helper muscles count as half.</p><div class="maps">${bodyMap(Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v >= goal ? 3 : v >= goal / 2 ? 2 : 1])))}</div><p class="key"><i class="l1"></i>Under half<i class="l2"></i>Over half<i class="l3"></i>On target</p><div class="bars">${ms.map(k => `<div class="${(m[k] || 0) >= goal ? 'hit' : ''}"><span>${esc(cap(k))}${pr.includes(k) ? ' ★' : ''}</span><i><u data-w="${Math.min(100, (m[k] || 0) / max * 100)}"></u><s data-l="${goal / max * 100}"></s></i><b>${fmt(m[k] || 0)}</b></div>`).join('') || '<p class="muted">No sets in the last 7 days.</p>'}</div>`;
   const seen = [...new Set(state.workouts.slice().reverse().flatMap(w => w.entries.map(e => e.exId)))];
   h += `<h2 class="sec">Workouts</h2><ul class="rows">${state.workouts.slice(-shownW).reverse().map(w => `<li><a href="#/log/${w.id}"><strong>${esc(w.name)}</strong><span>${day(w.start)}, ${Math.max(1, Math.round((w.end - w.start) / 6e4))} min</span><span class="clip">${w.entries.map(e => `${real(e.sets).length} × ${esc(nameOf(e.exId))}`).join(', ')}</span></a></li>`).join('')}</ul>${state.workouts.length > shownW ? btn('morew', 'Show older workouts', 'wide') : ''}`;
   return h + `<h2 class="sec">Exercises you do</h2><ul class="rows">${seen.slice(0, 60).map(id => `<li><a href="#/exercise/${encodeURIComponent(id)}"><strong>${esc(nameOf(id))}</strong><span>${historyOf(id)[0].sets.map(s => setText(s, historyOf(id)[0].unit)).join(', ')}</span></a></li>`).join('')}</ul>`;
