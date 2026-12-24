@@ -1,7 +1,7 @@
 // Everything you log lives in this phone's browser storage. Nothing is uploaded.
 import { DEFAULT_PREFS } from './engine.js';
 const KEY = 'nextset.v1';
-export const fresh = () => ({ v: 1, prefs: structuredClone(DEFAULT_PREFS), routines: [], custom: {}, workouts: [], active: null, lastRoutineId: null, rules: null });
+export const fresh = () => ({ v: 1, prefs: structuredClone(DEFAULT_PREFS), routines: [], custom: {}, workouts: [], active: null, lastRoutineId: null, rules: null, names: {}, backup: { at: 0, snooze: 0 } });
 
 // Imported files are untrusted: every field is rebuilt, never copied blindly.
 const num = (x, a, b, d) => { const n = typeof x === 'number' ? x : NaN; return Number.isFinite(n) && n >= a && n <= b ? n : d; };
@@ -16,9 +16,9 @@ export const safeUrl = u => { try { const x = new URL(u); return x.protocol === 
 function item(x) {
   x = obj(x); const exId = id(x.exId); if (!exId) return null;
   const repMin = Math.round(num(x.repMin, 1, 7200, 6));
-  return { exId, sets: Math.round(num(x.sets, 1, 12, 3)), repMin, repMax: Math.max(repMin, Math.round(num(x.repMax, 1, 7200, 10))), rest: Math.round(num(x.rest, 0, 900, 120)), step: num(x.step, 0, 100, 0), unit: pick(x.unit, ['reps', 'sec'], 'reps') };
+  return { exId, sets: Math.round(num(x.sets, 1, 12, 3)), repMin, repMax: Math.max(repMin, Math.round(num(x.repMax, 1, 7200, 10))), rest: Math.round(num(x.rest, 0, 900, 120)), step: num(x.step, 0, 100, 0), warm: Math.round(num(x.warm, 0, 4, 0)), unit: pick(x.unit, ['reps', 'sec'], 'reps') };
 }
-const set = s => { s = obj(s); return { w: num(s.w, 0, 2000, 0), r: Math.round(num(s.r, 0, 7200, 0)), ...(typeof s.rir === 'number' ? { rir: num(s.rir, 0, 10, 0) } : {}) }; };
+const set = s => { s = obj(s); return { w: num(s.w, 0, 2000, 0), r: Math.round(num(s.r, 0, 7200, 0)), ...(typeof s.rir === 'number' ? { rir: num(s.rir, 0, 10, 0) } : {}), ...(s.warm === true ? { warm: true } : {}) }; };
 export function exercise(x) {
   x = obj(x); const i = id(x.id); if (!i) return null;
   const words = v => arr(v, 12).map(m => str(m, 30)).filter(Boolean);
@@ -35,10 +35,12 @@ export function sanitize(x) {
   s.routines = arr(x.routines, 100).map(r => { r = obj(r); return { id: id(r.id) || uid(), name: str(r.name, 60, 'Routine') || 'Routine', items: arr(r.items, 60).map(item).filter(Boolean) }; });
   s.workouts = arr(x.workouts, 20000).map(w => {
     w = obj(w); const start = num(w.start, 1, 4e12, 0); if (!start) return null;
-    const entries = arr(w.entries, 80).map(e => { const it = item(e); if (!it) return null; const sets = arr(e.sets, 40).map(set).filter(q => q.r > 0); return sets.length ? { exId: it.exId, repMin: it.repMin, repMax: it.repMax, unit: it.unit, hurt: e.hurt === true, note: str(e.note, 500), sets } : null; }).filter(Boolean);
+    const entries = arr(w.entries, 80).map(e => { const it = item(e); if (!it) return null; const sets = arr(e.sets, 40).map(set).filter(q => q.r > 0); return sets.some(q => !q.warm) ? { exId: it.exId, repMin: it.repMin, repMax: it.repMax, unit: it.unit, hurt: e.hurt === true, note: str(e.note, 500), sets } : null; }).filter(Boolean);
     return entries.length ? { id: id(w.id) || uid(), routineId: id(w.routineId), name: str(w.name, 60, 'Workout'), start, end: Math.max(start, num(w.end, 1, 4e12, start)), entries } : null;
   }).filter(Boolean).sort((a, b) => a.start - b.start);
   s.lastRoutineId = id(x.lastRoutineId);
+  for (const [k, v] of Object.entries(obj(x.names)).slice(0, 2000)) if (id(k) && str(v, 60).trim()) s.names[k] = str(v, 60).trim();
+  s.backup = { at: num(obj(x.backup).at, 0, 4e12, 0), snooze: num(obj(x.backup).snooze, 0, 1e5, 0) };
   return s;
 }
 
@@ -63,6 +65,9 @@ export function importText(text) {
   if (text.length > 2e7) throw new Error('That file is too big to be a Next Set backup.');
   let x; try { x = JSON.parse(text); } catch { throw new Error('That file is not a Next Set backup.'); }
   if (!x || x.app !== 'next-set') throw new Error('That file is not a Next Set backup.');
-  const rules = state.rules; state = sanitize(x); state.rules = rules; kept = ''; save();
+  const rules = state.rules; state = sanitize(x); state.rules = rules; state.backup = { at: Date.now(), snooze: 0 }; kept = ''; save();
 }
-export const historyOf = exId => { const out = []; for (let i = state.workouts.length - 1; i >= 0; i--) for (const e of state.workouts[i].entries) if (e.exId === exId) out.push({ ...e, date: state.workouts[i].start }); return out; };
+// Workouts that exist only on this phone so far.
+export const unsaved = () => state.workouts.filter(w => w.end > state.backup.at).length;
+// Warm-ups are kept in the log but never used for suggestions, bests or charts.
+export const historyOf = exId => { const out = []; for (let i = state.workouts.length - 1; i >= 0; i--) for (const e of state.workouts[i].entries) if (e.exId === exId) { const sets = e.sets.filter(s => !s.warm); if (sets.length) out.push({ ...e, sets, date: state.workouts[i].start }); } return out; };

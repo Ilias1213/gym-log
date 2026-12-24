@@ -171,9 +171,11 @@ export function suggest({ item, ex, history, prefs, rules = DEFAULT_RULES, now =
 }
 
 /** Targets for the sets still to do, adjusted to what was really lifted so far. */
-export function liveTargets(entry, step, prefs) {
-  const out = []; let from = null;
-  entry.sets.forEach((s, i) => {
+export function liveTargets(entry, step, prefs, floor = 0) {
+  const out = []; let from = null, i = -1; // i counts real sets only: warm-ups never affect them
+  entry.sets.forEach(s => {
+    if (s.warm) { out.push(null); return; }
+    i++;
     const plan = entry.sug.sets[i] || entry.sug.sets[entry.sug.sets.length - 1] || { w: null, r: null };
     let t = { w: plan.w, r: plan.r };
     if (from) {
@@ -190,7 +192,16 @@ export function liveTargets(entry, step, prefs) {
     if (s.w !== null) from = { i, w: s.w, r: s.r ?? (from && from.r), plan };
     else if (s.r !== null && from) from = { ...from, r: s.r };
   });
-  return out;
+  // Warm-ups climb towards the first real set, for fewer reps each time.
+  const k = entry.sets.findIndex(s => !s.warm), goal = k < 0 ? null : entry.sets[k].w ?? out[k].w, count = entry.sets.filter(s => s.warm).length;
+  let j = 0;
+  return out.map(t => {
+    if (t) return t;
+    j++;
+    const share = count === 1 ? 0.6 : 0.4 + 0.4 * (j - 1) / (count - 1), r = entry.unit === 'sec' ? 20 : share < 0.55 ? 10 : share < 0.75 ? 6 : 3;
+    if (goal === null) return { w: null, r };
+    return { w: clean(goal <= floor ? goal : Math.max(floor, goal - Math.round(goal * (1 - share) / step) * step, 0)), r };
+  });
 }
 
 /** Plates for one side of a barbell, or null if the weight can't be loaded exactly. */
@@ -204,9 +215,9 @@ export function plates(weight, bar) {
 export function weeklySets(workouts, find, now = Date.now()) {
   const m = {};
   for (const w of workouts) if (now - w.start < 7 * DAY) for (const e of w.entries) {
-    const ex = find(e.exId); if (!ex || ex.cat === 'stretching' || ex.cat === 'cardio') continue;
-    for (const p of ex.prim) m[p] = (Object.hasOwn(m, p) ? m[p] : 0) + e.sets.length;
-    for (const s of ex.sec) m[s] = (Object.hasOwn(m, s) ? m[s] : 0) + e.sets.length / 2;
+    const ex = find(e.exId), sets = e.sets.filter(s => !s.warm).length; if (!ex || ex.cat === 'stretching' || ex.cat === 'cardio') continue;
+    for (const p of ex.prim) m[p] = (Object.hasOwn(m, p) ? m[p] : 0) + sets;
+    for (const s of ex.sec) m[s] = (Object.hasOwn(m, s) ? m[s] : 0) + sets / 2;
   }
   return m;
 }

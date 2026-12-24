@@ -170,3 +170,19 @@ test('randomized multi-session simulation', () => {
   }
   assert.equal(bad.length, 0, `${bad.length} bad runs:\n${bad.slice(0, 12).join('\n')}`);
 });
+
+test('warm-ups never change real targets and climb towards them', () => {
+  const real = () => ({ w: null, r: null, done: false }), warm = () => ({ ...real(), warm: true });
+  const sug = { sets: [{ w: 100, r: 8 }, { w: 100, r: 7 }] }, base = { sug, unit: 'reps', repMin: 6, repMax: 10 };
+  const plain = liveTargets({ ...base, sets: [real(), real()] }, 2.5, DEFAULT_PREFS, 20);
+  const mixed = liveTargets({ ...base, sets: [{ ...warm(), w: 40, r: 10, done: true }, warm(), real(), real()] }, 2.5, DEFAULT_PREFS, 20);
+  assert.deepEqual(mixed.slice(2), plain);
+  assert.deepEqual(mixed.slice(0, 2), [{ w: 40, r: 10 }, { w: 80, r: 3 }]);
+  assert.equal(liveTargets({ ...base, sug: { sets: [{ w: 22.5, r: 8 }] }, sets: [warm(), real()] }, 2.5, DEFAULT_PREFS, 20)[0].w, 20); // never below the bar
+  assert.equal(liveTargets({ ...base, sug: { sets: [{ w: null, r: null }] }, sets: [warm(), real()] }, 2.5, DEFAULT_PREFS)[0].w, null);
+  assert.ok(liveTargets({ ...base, sug: { sets: [{ w: 2, r: 8 }] }, sets: [warm(), warm(), warm(), real()] }, 2, DEFAULT_PREFS).every(t => t.w >= 0));
+});
+test('warm-ups are not counted as weekly sets', () => {
+  const m = weeklySets([{ start: Date.now(), entries: [{ exId: 'a', sets: [{ w: 40, r: 8, warm: true }, { w: 80, r: 8 }] }] }], () => ({ cat: 'strength', prim: ['chest'], sec: ['triceps'] }));
+  assert.equal(m.chest, 1); assert.equal(m.triceps, 0.5);
+});

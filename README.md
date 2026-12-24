@@ -9,6 +9,8 @@ A gym log for your phone. Build routines, log each set, and see a suggested weig
 - 897 exercises with instructions, most with start and end photos. Search wger.de for more, or create your own.
 - During a workout, every set has a weight box and a reps box. Dashed blue numbers are suggestions: tap the tick to accept them, or type what you did.
 - Rest timer with sound and vibration, plus the plates to load on each side of the bar.
+- Warm-up sets that are logged but never change your suggestions.
+- Finished exercises fold to one line, any exercise can be renamed, and the app reminds you to back up.
 - Six questions decide how you progress. Change any answer in the Coach tab.
 - Sets per muscle, history and personal bests.
 
