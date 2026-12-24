@@ -8,7 +8,7 @@ A gym log for your phone. Build routines, log each set, and see a suggested weig
 
 ## What it does
 
-- 1,865 exercises with instructions. Most common ones have start and end photos, and every one shows the muscles it works on a body map. Search wger.de for more, or create your own.
+- 1,875 exercises with instructions. Most common ones have start and end photos, and every one shows the muscles it works on a body map. Search wger.de for more, or create your own.
 - During a workout, each exercise is a simple table. Blue numbers are suggestions: tap the tick to accept them, or type what you did.
 - Rest timer with sound and vibration, plus the plates to load on each side of the bar.
 - Warm-up sets that are logged but never change your suggestions.
