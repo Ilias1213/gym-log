@@ -19,8 +19,8 @@ export const pending = () => !!(latest && state.rules && latest.version > state.
 export function accept() { state.rules = { version: latest.version, rules: cleanRules(latest.rules), principles: latest.principles, updated: latest.updated }; save(); }
 export function skip() { state.rules.skipped = latest.version; save(); }
 
-const CACHE = 'nextset.studies2';
-const Q = 'TITLE:("resistance training" OR "strength training" OR "resistance exercise" OR hypertrophy) AND TITLE:(volume OR load OR loading OR failure OR frequency OR "rest interval" OR repetitions OR hypertrophy OR progression OR "range of motion" OR periodization) AND (PUB_TYPE:"meta-analysis" OR PUB_TYPE:"systematic review") NOT TITLE:(patients OR cancer OR older OR elderly OR disease OR children OR adolescents OR supplementation OR protein OR cardiac OR osteoarthritis OR obesity OR toxin OR masseter OR prostatic OR nitrate OR carbohydrate OR creatine OR cardiometabolic OR "blood flow")';
+const CACHE = 'nextset.studies3';
+const Q = '(TITLE:("resistance training" OR "strength training" OR "resistance exercise" OR "muscle hypertrophy") OR (TITLE:hypertrophy AND TITLE:strength)) AND TITLE:(volume OR load OR loading OR failure OR frequency OR "rest interval" OR repetitions OR hypertrophy OR progression OR "range of motion" OR periodization) AND (PUB_TYPE:"meta-analysis" OR PUB_TYPE:"systematic review") NOT TITLE:(patients OR "heart failure" OR endurance OR hypertension OR cancer OR older OR elderly OR disease OR children OR adolescents OR supplementation OR protein OR cardiac OR osteoarthritis OR obesity OR toxin OR masseter OR prostatic OR nitrate OR carbohydrate OR creatine OR cardiometabolic OR "blood flow")';
 export async function studies() {
   let old = null; try { old = JSON.parse(localStorage.getItem(CACHE)); } catch {}
   if (old && Date.now() - old.at < 864e5) return old;
