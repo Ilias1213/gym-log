@@ -1,8 +1,10 @@
 import { state, load, save, problem, uid, exportText, importText, historyOf, unsaved } from './store.js';
-import { suggest, liveTargets, defaultsFor, stepFor, plates, weeklySets, e1rm, fmt, isAssisted, isBodyweight, TARGET_RIR } from './engine.js';
+import { liveTargets, defaultsFor, stepFor, plates, weeklySets, e1rm, fmt, isAssisted, isBodyweight, TARGET_RIR } from './engine.js';
 import * as cat from './catalog.js';
 import * as sci from './science.js';
 import * as timer from './timer.js';
+import { AREAS, areasOf, worst, suggestFor } from './body.js';
+import { summary as coachText } from './coach.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app'), restBar = $('#rest'), nav = $('#nav'), dlg = $('#dlg');
@@ -36,7 +38,9 @@ const nameOf = id => (Object.hasOwn(state.names, id) ? state.names[id] : look(id
 const real = sets => sets.filter(s => !s.warm);
 const setName = (e, k) => (e.sets[k].warm ? 'warm-up' : `set ${real(e.sets.slice(0, k + 1)).length}`);
 const GONE = { name: '', eq: 'other', prim: [], sec: [], cat: 'strength', force: '', mech: '' };
-const suggestion = item => suggest({ item, ex: look(item.exId) || GONE, history: historyOf(item.exId), prefs: state.prefs, rules: sci.rules() });
+const soreIn = exId => areasOf(look(exId) || GONE, state.prefs.sore);
+const feeling = exId => worst(soreIn(exId), state.active?.feel);
+const suggestion = item => suggestFor({ item, ex: look(item.exId) || GONE, history: historyOf(item.exId), prefs: state.prefs, rules: sci.rules() }, soreIn(item.exId), feeling(item.exId));
 const range = it => (it.unit === 'sec' ? `${it.repMin} to ${it.repMax} s` : it.repMin === it.repMax ? `${it.repMin} reps` : `${it.repMin} to ${it.repMax} reps`);
 const setText = (s, unit) => (unit === 'sec' ? `${s.w ? fmt(s.w) + ' kg, ' : ''}${s.r} s` : s.w ? `${fmt(s.w)} × ${s.r}` : n(s.r, 'rep'));
 const picture = (ex, i = 0) => (ex?.img > i ? `img/ex/${encodeURIComponent(ex.id)}-${i}.webp` : ex?.pics?.[i] || '');
@@ -54,16 +58,17 @@ const QUIZ = [
   { key: 'effort', q: 'How hard do you push your sets?', opts: [['failure', 'To failure', 'Until you cannot do another clean rep'], ['last', 'Only the last set to failure', 'Stop 1 rep short on the others'], ['near', '1 or 2 reps left', 'Hard, but never missing a rep'], ['easy', '3 reps left', 'Easier to recover from']] },
   { key: 'pace', q: 'How fast should the app push you?', opts: [['careful', 'Careful', 'Hit the target twice before the weight goes up'], ['steady', 'Steady', 'Hit the target once and go up'], ['fast', 'Fast', 'Double jumps when you beat the target easily']] },
   { key: 'stall', q: 'What if you get stuck for 3 sessions?', opts: [['reset', 'Drop about 10% and climb again'], ['hold', 'Stay at the same weight and keep trying']] },
-  { key: 'priority', q: 'Any muscles you want to bring up?', note: 'Optional. They get an extra set by default and come first in Progress.', multi: true },
+  { key: 'priority', q: 'Any muscles you want to bring up?', note: 'Optional. They get an extra set by default and come first in Progress.', multi: () => cat.MUSCLES },
+  { key: 'sore', q: 'Do any areas feel uncomfortable?', note: 'Optional. The app asks how they feel before each workout, and never adds weight there unless you say they are fine.', multi: () => AREAS },
 ];
 let quizAt = 0, quizOne = false;
-const answer = k => { const q = QUIZ.find(x => x.key === k); return q.multi ? state.prefs.priority.map(cap).join(', ') || 'None' : q.opts.find(o => o[0] === state.prefs[k])?.[1]; };
+const answer = k => { const q = QUIZ.find(x => x.key === k); return q.multi ? state.prefs[k].map(cap).join(', ') || 'None' : q.opts.find(o => o[0] === state.prefs[k])?.[1]; };
 function viewQuiz() {
   const q = QUIZ[quizAt], v = state.prefs[q.key];
-  const opts = q.multi ? `<div class="chips wrap">${cat.MUSCLES.map(m => `<button class="chip" data-act="qmulti" data-v="${m}" aria-pressed="${v.includes(m)}">${cap(m)}</button>`).join('')}</div>`
+  const opts = q.multi ? `<div class="chips wrap">${q.multi().map(m => `<button class="chip" data-act="qmulti" data-v="${m}" aria-pressed="${v.includes(m)}">${cap(m)}</button>`).join('')}</div>`
     : `<div class="stack">${q.opts.map(([k, l, d, ex]) => `<button class="opt" data-act="qpick" data-v="${k}" aria-pressed="${state.prefs.done || quizOne ? v === k : false}"><strong>${l}</strong>${d ? `<span>${d}</span>` : ''}${ex ? strip(ex) : ''}</button>`).join('')}</div>`;
   return `<header class="top">${quizAt && !quizOne ? ib('qback', 'back', 'Previous question') : quizOne || state.prefs.done ? `<a class="ib" href="#/coach" aria-label="Back">${icon('back')}</a>` : ''}<p class="grow muted">${quizOne ? 'Change your answer' : `Question ${quizAt + 1} of ${QUIZ.length}`}</p></header>
-    <h1 class="ask">${q.q}</h1>${q.note ? `<p class="muted lead">${q.note}</p>` : ''}${opts}${q.multi ? btn('qnext', quizOne ? 'Save' : 'Finish', 'main wide') : ''}`;
+    <h1 class="ask">${q.q}</h1>${q.note ? `<p class="muted lead">${q.note}</p>` : ''}${opts}${q.multi ? btn('qnext', quizOne ? 'Save' : quizAt < QUIZ.length - 1 ? 'Next' : 'Finish', 'main wide') : ''}`;
 }
 
 // ---------- backup ----------
@@ -109,10 +114,11 @@ let picker = null, filt = { q: '', muscle: '', gear: '' }, shown = 40, net = nul
 function exRow(ex) {
   const on = picker?.chosen.includes(ex.id);
   const meta = [ex.prim.map(cap).join(', '), ex.eq === 'body only' ? 'bodyweight' : ex.eq].filter(Boolean).join(', ');
-  return `<li class="${on ? 'on' : ''}"><a href="#/exercise/${encodeURIComponent(ex.id)}">${thumb(ex)}<span class="two"><strong>${esc(nameOf(ex.id))}</strong><span>${esc(meta)}</span></span></a>${picker ? ib('pick', on ? 'check' : 'plus', (on ? 'Remove ' : 'Add ') + ex.name, `data-id="${esc(ex.id)}" aria-pressed="${on}"`, 'pick') : ''}</li>`;
+  return `<li class="${on ? 'on' : ''}"><a href="#/exercise/${encodeURIComponent(ex.id)}">${thumb(ex)}<span class="two"><strong>${esc(nameOf(ex.id))}</strong><span>${esc(meta)}</span>${soreIn(ex.id).length ? `<span class="sore">Works your ${soreIn(ex.id).join(' and ')}</span>` : ''}</span></a>${picker ? ib('pick', on ? 'check' : 'plus', (on ? 'Remove ' : 'Add ') + ex.name, `data-id="${esc(ex.id)}" aria-pressed="${on}"`, 'pick') : ''}</li>`;
 }
 function exList() {
-  const all = cat.search(filt);
+  let all = cat.search(filt);
+  if (picker?.type === 'swap') { const safe = all.filter(x => !soreIn(x.id).length); all = [...safe, ...all.filter(x => soreIn(x.id).length)]; } // easy on sore areas first
   return `<ul class="rows ex">${all.slice(0, shown).map(exRow).join('')}</ul>${all.length > shown ? btn('moreex', `Show more (${all.length - shown} left)`, 'wide') : ''}
     ${all.length ? '' : '<p class="muted lead">Nothing in the built-in list matches.</p>'}
     ${net ? `<h2 class="sec">From wger.de</h2>${net.busy ? '<p class="muted">Searching online</p>' : net.err ? '<p class="muted">Could not reach wger.de. Check your connection and try again.</p>' : net.list.length ? `<ul class="rows ex">${net.list.map(exRow).join('')}</ul>` : '<p class="muted">No extra results online.</p>'}` : ''}
@@ -146,11 +152,35 @@ function line(p) {
   return `<svg class="line" viewBox="0 0 ${W} ${H}" role="img" aria-label="From ${fmt(Math.round(a.v))} kg to ${fmt(Math.round(b.v))} kg"><polyline points="${p.map((x, i) => `${X(i).toFixed(1)},${Y(x.v).toFixed(1)}`).join(' ')}"/><circle cx="${X(p.length - 1)}" cy="${Y(b.v)}" r="5"/><text x="8" y="${Y(a.v) - 10}">${Math.round(a.v)} kg</text><text x="${W - 8}" y="${Y(b.v) - 12}" text-anchor="end">${Math.round(b.v)} kg</text><text class="d" x="8" y="${H - 4}">${day(a.t)}</text><text class="d" x="${W - 8}" y="${H - 4}" text-anchor="end">${day(b.t)}</text></svg>`;
 }
 
+// ---------- sore areas: you decide, the app follows ----------
+const FEEL = { ok: 'Fine', some: 'A bit off', bad: 'Hurts' };
+function checkIn() {
+  const a = state.active, areas = AREAS.filter(x => a.entries.some(e => soreIn(e.exId).includes(x))); if (!areas.length) return '';
+  const open = a.feelOpen || areas.some(x => !a.feel?.[x]);
+  if (!open) return `<section class="feel line"><p>${areas.map(x => `${cap(x)}: <b class="${a.feel[x]}">${FEEL[a.feel[x]].toLowerCase()}</b>`).join(', ')}</p>${btn('feelopen', 'Change', 'plain small')}</section>`;
+  return `<section class="feel card full"><h2>How do they feel today?</h2>${areas.map(x => `<div class="fr"><span>${cap(x)}</span><div role="group" aria-label="${cap(x)}">${Object.keys(FEEL).map(k => `<button class="chip ${k}" data-act="feel" data-a="${x}" data-v="${k}" aria-pressed="${a.feel?.[x] === k}">${FEEL[k]}</button>`).join('')}</div></div>`).join('')}</section>`;
+}
+
+// ---------- ask my coach ----------
+function askCoach(about = '') {
+  const build = () => coachText({ state, answers: QUIZ.map(q => [q.q, answer(q.key)]), question: $('#cq').value.trim(), name: nameOf, find: look, plan: suggestion });
+  dlg.innerHTML = `<h2>Ask my coach</h2><label class="f"><span>Your question</span><textarea id="cq" rows="3" maxlength="600" placeholder="Why is my bench stuck?">${esc(about)}</textarea></label><p class="small">Shares your question, answers${state.prefs.sore.length ? ', sore areas' : ''}, routines and last 4 weeks of workouts with the app you pick. Nothing is sent before that.</p><details class="pc"><summary>See exactly what is shared</summary><pre id="cp"></pre></details><div class="stack">${navigator.share ? '<button class="btn main" value="share">Choose where to send it</button>' : ''}<button class="btn ${navigator.share ? '' : 'main'}" value="copy">Copy the text</button><button class="btn plain" value="">Cancel</button></div>`;
+  $('details', dlg).ontoggle = () => { $('#cp').textContent = build(); };
+  dlg.onclick = async e => {
+    const b = e.target.closest('button'); if (!b) return; if (!b.value) return dlg.close('');
+    const text = build();
+    try { if (b.value === 'share') await navigator.share({ text }); else { await navigator.clipboard.writeText(text); toast('Copied. Paste it into a chat with your coach.'); } dlg.close('ok'); }
+    catch (err) { if (err.name !== 'AbortError') toast(b.value === 'share' ? 'Sharing did not work here. Use “Copy the text”.' : 'Copying was blocked. Open “See exactly what is shared” and copy it by hand.'); }
+  };
+  dlg.onclose = null; dlg.returnValue = ''; dlg.showModal();
+}
+
 // ---------- workout ----------
 const blank = warm => ({ w: null, r: null, rir: null, done: false, ...(warm ? { warm: true } : {}) });
 function entryFrom(it) { const sug = suggestion(it); return { exId: it.exId, repMin: it.repMin, repMax: it.repMax, rest: it.rest, step: it.step || 0, unit: it.unit || 'reps', assisted: isAssisted(look(it.exId) || GONE), sug, sets: [...Array.from({ length: it.warm || 0 }, () => blank(true)), ...Array.from({ length: it.sets }, () => blank())], note: '', hurt: false }; }
 function begin(r) {
-  state.active = { routineId: r?.id || null, name: r?.name || 'Workout', start: Date.now(), entries: (r?.items || []).map(entryFrom), rest: null };
+  state.active = { routineId: r?.id || null, name: r?.name || 'Workout', start: Date.now(), entries: [], rest: null, feel: {} };
+  state.active.entries = (r?.items || []).map(entryFrom);
   save(); navigator.storage?.persist?.(); go('#/workout');
 }
 const estep = e => stepFor(look(e.exId) || GONE, e, state.prefs);
@@ -173,7 +203,7 @@ function card(e, i) {
   const inp = (k, s, v, ph, label) => `<input class="sq" inputmode="${k === 'w' ? 'decimal' : 'numeric'}" data-e="${i}" data-s="${s}" data-k="${k}" value="${v === null || v === undefined ? '' : fmt(v)}" placeholder="${ph ?? ''}" enterkeyhint="${k === 'w' || (k === 'r' && rir) ? 'next' : 'done'}" autocomplete="off" maxlength="6" aria-label="${esc(nameOf(e.exId))}, ${setName(e, s)}, ${label}">`;
   return `<section class="card ${done ? 'done' : ''} ${full ? 'full' : ''}" id="c${i}"><div class="ch"><h2><a href="#/exercise/${encodeURIComponent(e.exId)}">${esc(nameOf(e.exId))}</a></h2>${done ? ib('shut', 'up', 'Fold this exercise', `data-i="${i}"`) : ''}${ib('emenu', 'more', 'Options for ' + nameOf(e.exId), `data-i="${i}"`)}</div>
     <p class="muted small">${range(e)}, rest ${clock(e.rest)}</p>
-    ${full ? `<p class="why ${e.sug.kind}">${esc(e.sug.reason)}</p>${plateRow(e)}` : ''}
+    ${full ? `<p class="why ${e.sug.kind}">${esc(e.sug.reason)}</p>${feeling(e.exId) === 'bad' && !done ? btn('swap', 'Swap this exercise', 'small', `data-i="${i}"`) : ''}${plateRow(e)}` : ''}
     <div class="grid ${rir ? 'rir' : ''}"><span class="hd">Set</span><span class="hd">Last</span><span class="hd">${isAssisted(ex) ? 'Help kg' : isBodyweight(ex) ? 'Added kg' : perSide ? 'kg each' : 'kg'}</span><span class="hd">${e.unit === 'sec' ? 'Seconds' : 'Reps'}</span>${rir ? '<span class="hd">Left</span>' : ''}<span></span>
     ${e.sets.map((s, k) => { const w = real(e.sets.slice(0, k + 1)).length, old = !s.warm && last?.sets[w - 1]; return `<button class="no ${k === cur ? 'cur' : ''} ${s.warm ? 'warm' : ''}" data-act="smenu" data-e="${i}" data-s="${k}" aria-label="Options for ${setName(e, k)}">${s.warm ? 'W' : w}</button><span class="was">${s.warm ? 'warm-up' : old ? setText(old, last.unit).replace(' reps', '').replace(' rep', '') : ''}</span>${inp('w', k, s.w, t[k].w === null ? 'kg' : fmt(t[k].w), isAssisted(ex) ? 'help in kg' : 'weight in kg')}${inp('r', k, s.r, ghostR(e, t[k]), e.unit === 'sec' ? 'seconds' : 'reps')}${rir ? (s.warm ? '<span></span>' : inp('rir', k, s.rir, TARGET_RIR[state.prefs.effort], 'reps left in the tank')) : ''}<button class="tick" data-act="tick" data-e="${i}" data-s="${k}" aria-pressed="${s.done}" aria-label="${cap(setName(e, k))} done">${icon('check')}</button>`; }).join('')}</div>
     ${full ? `<div class="cf">${btn('addwarm', 'Add warm-up', 'plain small', `data-i="${i}"`)}${btn('addset', 'Add set', 'plain small', `data-i="${i}"`)}${btn('note', e.note ? 'Edit note' : 'Add note', 'plain small', `data-i="${i}"`)}</div>` : ''}
@@ -182,7 +212,7 @@ function card(e, i) {
 function viewWorkout() {
   const a = state.active; if (!a) return top('Workout', '#/') + '<p class="muted lead">No workout in progress.</p><a class="btn main wide" href="#/">Choose a routine</a>';
   return `<header class="top stick"><a class="ib" href="#/" aria-label="Back, keeps the workout running">${icon('back')}</a><div class="grow"><h1>${esc(a.name)}</h1><p class="small muted"><span id="el"></span></p></div>${btn('finish', 'Finish', 'main small')}</header>
-    ${a.entries.map(card).join('') || '<p class="muted lead">Add your first exercise to start logging.</p>'}<div class="stack gap">${btn('addactive', 'Add exercise', 'wide')}</div>`;
+    <div id="feel">${checkIn()}</div>${a.entries.map(card).join('') || '<p class="muted lead">Add your first exercise to start logging.</p>'}<div class="stack gap">${btn('addactive', 'Add exercise', 'wide')}</div>`;
 }
 // Make exercise i the current one without the page jumping under your thumb.
 function focusOn(i, sel) { const old = curCard(), y = $(sel)?.getBoundingClientRect().top; state.active.at = i; return () => { for (const k of new Set([old, i, curCard()])) if (k >= 0) redraw(k); const z = $(sel)?.getBoundingClientRect().top; if (y !== undefined && z !== undefined) scrollBy({ top: z - y, behavior: 'instant' }); }; }
@@ -208,7 +238,7 @@ function drawRest() {
   if (l !== null) { $('#cd').textContent = clock(l); $('.fill', restBar).style.transform = `scaleX(${Math.max(0, Math.min(1, l / a.rest.total))})`; }
 }
 function finish() {
-  const a = state.active, entries = a.entries.map(e => ({ exId: e.exId, repMin: e.repMin, repMax: e.repMax, unit: e.unit, hurt: e.hurt, note: e.note, sets: e.sets.filter(s => s.done && s.r > 0).map(s => ({ w: s.w || 0, r: s.r, ...(s.rir !== null && s.rir !== undefined ? { rir: s.rir } : {}), ...(s.warm ? { warm: true } : {}) })) })).filter(e => real(e.sets).length);
+  const a = state.active, entries = a.entries.map(e => ({ exId: e.exId, repMin: e.repMin, repMax: e.repMax, unit: e.unit, hurt: e.hurt, ...(['some', 'bad'].includes(feeling(e.exId)) ? { easy: true } : {}), note: e.note, sets: e.sets.filter(s => s.done && s.r > 0).map(s => ({ w: s.w || 0, r: s.r, ...(s.rir !== null && s.rir !== undefined ? { rir: s.rir } : {}), ...(s.warm ? { warm: true } : {}) })) })).filter(e => real(e.sets).length);
   const best = s => Math.max(...s.map(x => (x.w > 0 ? e1rm(x.w, x.r) : x.r)));
   const prs = entries.filter(e => { const h = historyOf(e.exId).filter(x => (x.unit || 'reps') === e.unit); return h.length && !isAssisted(look(e.exId) || GONE) && best(real(e.sets)) > Math.max(...h.map(x => best(x.sets))) + 0.01; }).map(e => e.exId);
   const w = { id: uid(), routineId: a.routineId, name: a.name, start: a.start, end: Date.now(), entries };
@@ -225,7 +255,7 @@ function viewDone() {
   return top('Workout saved') + remind() + `<p class="lead">${n(sets, 'set')} in ${n(Math.max(1, Math.round((w.end - w.start) / 6e4)), 'minute')}${vol ? `, ${Math.round(vol).toLocaleString('en-GB')} kg lifted in total` : ''}.</p>
     ${prs.length ? `<p class="pr">New best: ${prs.map(p => esc(nameOf(p))).join(', ')}</p>` : ''}
     <h2 class="sec">Next time</h2><ul class="nexts">${w.entries.map(e => { const s = suggestion({ ...e, sets: real(e.sets).length, step: (routine(rid)?.items.find(i => i.exId === e.exId) || {}).step || 0 }); return `<li><strong>${esc(nameOf(e.exId))}</strong><b class="${s.kind}">${s.sets.map(x => setText(x, e.unit)).join(', ')}</b>${s.kind === 'reps' ? '' : `<span>${esc(s.reason)}</span>`}</li>`; }).join('')}</ul>
-    <div class="stack gap">${items ? btn('saveplan', rid ? 'Update the routine with today’s changes' : 'Save this as a routine', 'wide') : ''}<a class="btn main wide" href="#/">Done</a></div>`;
+    <div class="stack gap">${items ? btn('saveplan', rid ? 'Update the routine with today’s changes' : 'Save this as a routine', 'wide') : ''}${btn('coach', 'Ask my coach about it', 'plain wide')}<a class="btn main wide" href="#/">Done</a></div>`;
 }
 
 // ---------- progress ----------
@@ -251,7 +281,7 @@ const toggle = (k, label, hint) => `<label class="tg"><span>${label}${hint ? `<s
 const fold = (title, body) => `<details class="fold"><summary>${title}</summary><div>${body}</div></details>`;
 function viewCoach() {
   const p = state.prefs, r = state.rules, L = sci.latest, names = { barbell: 'Barbell', dumbbell: 'Dumbbell', cable: 'Cable', machine: 'Machine', other: 'Other' };
-  return top('Coach') + (sci.pending() ? `<section class="hero"><p>Rules version ${L.version}, ${esc(L.updated)}</p><h2>New training rules to check</h2><ul class="plain">${(L.changes || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul><div class="stack">${btn('accept', 'Use the new rules', 'main wide')}${btn('skiprules', 'Keep my current rules', 'plain wide')}</div></section>` : '') +
+  return top('Coach') + `<div class="stack ask-c">${btn('coach', 'Ask my coach', 'main wide')}</div>` + (sci.pending() ? `<section class="hero"><p>Rules version ${L.version}, ${esc(L.updated)}</p><h2>New training rules to check</h2><ul class="plain">${(L.changes || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul><div class="stack">${btn('accept', 'Use the new rules', 'main wide')}${btn('skiprules', 'Keep my current rules', 'plain wide')}</div></section>` : '') +
   `<h2 class="sec">How you progress</h2><ul class="rows">${QUIZ.map((q, i) => `<li><button class="row" data-act="q1" data-i="${i}"><strong>${esc(answer(q.key))}</strong><span>${q.q}</span></button></li>`).join('')}</ul><div class="stack gap">${btn('requiz', 'Answer all the questions again', 'plain wide')}</div>
   <h2 class="sec">Settings</h2>${fold('Your gym', `<p class="muted small">Smallest weight jump you can make, in kg.</p><div class="fs">${Object.keys(names).map(k => `<label class="f"><span>${names[k]}</span><input inputmode="decimal" data-stepk="${k}" value="${fmt(p.steps[k])}"></label>`).join('')}<label class="f"><span>Bar weight</span><input inputmode="decimal" data-bar value="${fmt(p.bar)}"></label></div>`)}${fold('Rest alerts and screen', `${toggle('sound', 'Beep when rest ends')}${toggle('vibrate', 'Vibrate when rest ends')}${toggle('notify', 'Notify me in other apps', 'Android may delay this if the phone is locked')}${toggle('awake', 'Keep the screen on')}${toggle('dark', 'Dark theme')}`)}${fold('Why these suggestions', `${(r?.principles || L?.principles || []).map(x => `<details class="pc"><summary>${esc(x.title)}</summary><p>${esc(x.app)}</p>${/^https:\/\//.test(x.url || '') ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.source)}</a>` : ''}</details>`).join('')}<p class="muted small">Rules version ${r?.version ?? 1}. They only change when you accept an update.</p>`)}${fold('New studies', `<p class="muted small">Latest reviews on lifting, from Europe PMC. Reading only: they do not change your numbers.</p><div id="feed">${feedHtml()}</div>`)}${fold('Backup and data', `<p class="muted small">Saved only on this phone. Clearing browser data deletes it, so back it up now and then. ${state.backup.at ? `Last backup: ${ago(state.backup.at)}.` : 'No backup yet.'}</p><div class="stack">${btn('backup', 'Back up now', 'wide')}<label class="btn wide">Import a backup<input type="file" id="imp" accept="application/json,.json,text/plain,.txt" hidden></label>${btn('erase', 'Erase everything', 'plain wide')}</div>`)}`;
 }
@@ -289,7 +319,7 @@ function choose(id) {
 }
 const A = {
   qpick(d) { state.prefs[QUIZ[quizAt].key] = d.v; save(); A.qnext(); },
-  qmulti(d) { const p = state.prefs.priority, i = p.indexOf(d.v); i < 0 ? p.push(d.v) : p.splice(i, 1); save(); render(); },
+  qmulti(d) { const p = state.prefs[QUIZ[quizAt].key], i = p.indexOf(d.v); i < 0 ? p.push(d.v) : p.splice(i, 1); save(); render(); },
   qnext() { if (quizOne) { quizOne = false; refreshActive(); go('#/coach'); return; } if (++quizAt >= QUIZ.length) { const first = !state.prefs.done; quizAt = 0; state.prefs.done = true; save(); refreshActive(); go(first ? '#/' : '#/coach'); } else { render(); scrollTo(0, 0); } },
   qback() { quizAt--; render(); }, q1(d) { quizAt = +d.i; quizOne = true; go('#/quiz'); }, requiz() { quizAt = 0; quizOne = false; go('#/quiz'); },
   start(d) { if (state.active) return go('#/workout'); const r = routine(d.id); if (r) begin(r); }, freestyle() { begin(null); },
@@ -354,15 +384,22 @@ const A = {
   },
   async emenu(d) {
     const i = +d.i, a = state.active, e = a.entries[i];
-    const v = await ask(nameOf(e.exId), '', [...(i !== curCard() && e.sets.some(s => !s.done) ? [{ label: 'Do this one now', value: 'now', cls: 'main' }] : []), { label: 'How to do it', value: 'how' }, { label: 'Rename', value: 'name' }, { label: 'Swap for another exercise', value: 'swap' }, ...(i ? [{ label: 'Move up', value: -1 }] : []), ...(i < a.entries.length - 1 ? [{ label: 'Move down', value: 1 }] : []), { label: e.hurt ? 'It no longer hurts' : 'This hurt today', value: 'hurt' }, { label: 'Remove from workout', value: 'del', cls: 'red' }, { label: 'Close', value: null, cls: 'plain' }]);
+    const v = await ask(nameOf(e.exId), '', [...(i !== curCard() && e.sets.some(s => !s.done) ? [{ label: 'Do this one now', value: 'now', cls: 'main' }] : []), { label: 'How to do it', value: 'how' }, { label: 'Rename', value: 'name' }, { label: 'Ask my coach about it', value: 'coach' }, { label: 'Swap for another exercise', value: 'swap' }, ...(i ? [{ label: 'Move up', value: -1 }] : []), ...(i < a.entries.length - 1 ? [{ label: 'Move down', value: 1 }] : []), { label: e.hurt ? 'It no longer hurts' : 'This hurt today', value: 'hurt' }, { label: 'Remove from workout', value: 'del', cls: 'red' }, { label: 'Close', value: null, cls: 'plain' }]);
     if (v === 'now') { const show = focusOn(i, `#c${i} h2`); save(); show(); tick(); }
+    if (v === 'coach') askCoach(`About ${nameOf(e.exId)}: `);
     if (v === 'name') A.rename({ id: e.exId });
     if (v === 'how') go('#/exercise/' + encodeURIComponent(e.exId));
-    if (v === 'swap') { if (e.sets.some(s => s.done) && !await ask('Swap this exercise?', 'The sets you ticked for it will be lost.', [{ label: 'Swap anyway', value: 1, cls: 'red' }, { label: 'Keep it', value: null }])) return; picker = { type: 'swap', i, chosen: [], back: '#/workout' }; openPicker(look(e.exId)?.prim[0]); }
+    if (v === 'swap') A.swap({ i });
     if (v === 1 || v === -1) { a.entries.splice(i + v, 0, a.entries.splice(i, 1)[0]); if (a.at === i) a.at = i + v; else if (a.at === i + v) a.at = i; save(); render(); }
     if (v === 'hurt') { e.hurt = !e.hurt; save(); redraw(i); }
     if (v === 'del') { if (e.sets.some(s => s.done) && !await ask('Remove this exercise?', 'The sets you ticked for it will be lost.', [{ label: 'Remove', value: 1, cls: 'red' }, { label: 'Keep it', value: null }])) return; a.entries.splice(i, 1); a.at = 0; save(); render(); }
   },
+  async swap(d) {
+    const i = +d.i, e = state.active.entries[i]; if (e.sets.some(s => s.done) && !await ask('Swap this exercise?', 'The sets you ticked for it will be lost.', [{ label: 'Swap anyway', value: 1, cls: 'red' }, { label: 'Keep it', value: null }])) return;
+    picker = { type: 'swap', i, chosen: [], back: '#/workout' }; openPicker(feeling(e.exId) === 'bad' && soreIn(e.exId).includes('knees') ? 'hamstrings' : look(e.exId)?.prim[0]);
+  },
+  feel(d) { const a = state.active; (a.feel ||= {})[d.a] = d.v; a.feelOpen = false; refreshActive(); render(); if (d.v === 'bad') toast('Suggestions are lighter now. You can also swap or skip those exercises.'); },
+  feelopen() { state.active.feelOpen = true; render(); }, coach() { askCoach(); },
   nudge(d) { timer.nudge(+d.d); tick(); }, skip() { timer.stop(); tick(); },
   async finish() {
     const all = state.active.entries.flatMap(e => real(e.sets)), done = all.filter(s => s.done).length, half = all.filter(s => !s.done && (s.w !== null || s.r !== null)).length;

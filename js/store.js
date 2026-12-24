@@ -1,5 +1,6 @@
 // Everything you log lives in this phone's browser storage. Nothing is uploaded.
 import { DEFAULT_PREFS } from './engine.js';
+import { AREAS } from './body.js';
 const KEY = 'nextset.v1';
 export const fresh = () => ({ v: 1, prefs: structuredClone(DEFAULT_PREFS), routines: [], custom: {}, workouts: [], active: null, lastRoutineId: null, rules: null, names: {}, backup: { at: 0, snooze: 0 } });
 
@@ -27,7 +28,7 @@ export function exercise(x) {
 function prefs(p) {
   p = obj(p); const d = structuredClone(DEFAULT_PREFS), s = obj(p.steps);
   for (const k in d.steps) d.steps[k] = num(s[k], 0.25, 50, d.steps[k]);
-  return { ...d, done: p.done === true, goal: pick(p.goal, ['size', 'strength', 'both'], d.goal), style: pick(p.style, ['double', 'linear', 'effort', 'topset'], d.style), effort: pick(p.effort, ['failure', 'last', 'near', 'easy'], d.effort), pace: pick(p.pace, ['careful', 'steady', 'fast'], d.pace), stall: pick(p.stall, ['reset', 'hold'], d.stall), priority: arr(p.priority, 20).map(m => str(m, 30)), bar: num(p.bar, 0, 50, 20), sound: p.sound !== false, vibrate: p.vibrate !== false, notify: p.notify === true, awake: p.awake !== false, dark: p.dark !== false };
+  return { ...d, done: p.done === true, goal: pick(p.goal, ['size', 'strength', 'both'], d.goal), style: pick(p.style, ['double', 'linear', 'effort', 'topset'], d.style), effort: pick(p.effort, ['failure', 'last', 'near', 'easy'], d.effort), pace: pick(p.pace, ['careful', 'steady', 'fast'], d.pace), stall: pick(p.stall, ['reset', 'hold'], d.stall), priority: arr(p.priority, 20).map(m => str(m, 30)), sore: AREAS.filter(a => arr(p.sore, 20).includes(a)), bar: num(p.bar, 0, 50, 20), sound: p.sound !== false, vibrate: p.vibrate !== false, notify: p.notify === true, awake: p.awake !== false, dark: p.dark !== false };
 }
 export function sanitize(x) {
   x = obj(x); const s = fresh(); s.prefs = prefs(x.prefs);
@@ -35,7 +36,7 @@ export function sanitize(x) {
   s.routines = arr(x.routines, 100).map(r => { r = obj(r); return { id: id(r.id) || uid(), name: str(r.name, 60, 'Routine') || 'Routine', items: arr(r.items, 60).map(item).filter(Boolean) }; });
   s.workouts = arr(x.workouts, 20000).map(w => {
     w = obj(w); const start = num(w.start, 1, 4e12, 0); if (!start) return null;
-    const entries = arr(w.entries, 80).map(e => { const it = item(e); if (!it) return null; const sets = arr(e.sets, 40).map(set).filter(q => q.r > 0); return sets.some(q => !q.warm) ? { exId: it.exId, repMin: it.repMin, repMax: it.repMax, unit: it.unit, hurt: e.hurt === true, note: str(e.note, 500), sets } : null; }).filter(Boolean);
+    const entries = arr(w.entries, 80).map(e => { const it = item(e); if (!it) return null; const sets = arr(e.sets, 40).map(set).filter(q => q.r > 0); return sets.some(q => !q.warm) ? { exId: it.exId, repMin: it.repMin, repMax: it.repMax, unit: it.unit, hurt: e.hurt === true, ...(e.easy === true ? { easy: true } : {}), note: str(e.note, 500), sets } : null; }).filter(Boolean);
     return entries.length ? { id: id(w.id) || uid(), routineId: id(w.routineId), name: str(w.name, 60, 'Workout'), start, end: Math.max(start, num(w.end, 1, 4e12, start)), entries } : null;
   }).filter(Boolean).sort((a, b) => a.start - b.start);
   s.lastRoutineId = id(x.lastRoutineId);

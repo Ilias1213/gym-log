@@ -11,14 +11,16 @@ A gym log for your phone. Build routines, log each set, and see a suggested weig
 - Rest timer with sound and vibration, plus the plates to load on each side of the bar.
 - Warm-up sets that are logged but never change your suggestions.
 - Finished exercises fold to one line, any exercise can be renamed, and the app reminds you to back up.
-- Six questions decide how you progress. Change any answer in the Coach tab.
+- Seven questions decide how you progress. Change any answer in the Coach tab.
+- Sore areas: before a workout the app asks how they feel, and never adds weight there unless you say they are fine.
+- "Ask my coach" puts your question and training into a text you can send to a coach or chat app of your choice.
 - Sets per muscle, history and personal bests.
 
 ## Privacy, cost and security
 
 - No account, no server, no API key and nothing to pay. This repo contains no secrets.
 - Workouts stay in the phone's browser storage. Other people who open the link get their own empty app and cannot see yours.
-- A content security policy blocks outside scripts. The app contacts only wger.de (when you search online) and Europe PMC (new studies).
+- A content security policy blocks outside scripts. It sends your training nowhere: "Ask my coach" only opens the phone's share menu. The app contacts only wger.de (when you search online) and Europe PMC (new studies).
 - Only people with write access to this repo can change the app.
 - Clearing browser data deletes the log. Export a backup from the Coach tab.
 

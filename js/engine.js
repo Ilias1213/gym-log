@@ -8,7 +8,7 @@ export const DEFAULT_RULES = {
   },
 };
 export const DEFAULT_PREFS = {
-  done: false, goal: 'size', style: 'double', effort: 'near', pace: 'steady', stall: 'reset', priority: [],
+  done: false, goal: 'size', style: 'double', effort: 'near', pace: 'steady', stall: 'reset', priority: [], sore: [],
   steps: { barbell: 2.5, dumbbell: 2, cable: 2.5, machine: 5, other: 2.5 },
   bar: 20, sound: true, vibrate: true, notify: false, awake: true, dark: true,
 };
