@@ -1,7 +1,9 @@
 {
   "version": 1,
   "updated": "2026-12-24",
-  "changes": ["First version of the rules."],
+  "changes": [
+    "First version of the rules."
+  ],
   "rules": {
     "maxJump": 0.1,
     "deload": 0.1,
@@ -10,9 +12,42 @@
     "gapReduceDays": 28,
     "weeklySets": 10,
     "ranges": {
-      "size": { "compound": [6, 10, 150], "isolation": [10, 15, 90] },
-      "strength": { "compound": [3, 6, 180], "isolation": [8, 12, 120] },
-      "both": { "compound": [5, 8, 180], "isolation": [8, 12, 90] }
+      "size": {
+        "compound": [
+          6,
+          10,
+          150
+        ],
+        "isolation": [
+          10,
+          15,
+          90
+        ]
+      },
+      "strength": {
+        "compound": [
+          3,
+          6,
+          180
+        ],
+        "isolation": [
+          8,
+          12,
+          120
+        ]
+      },
+      "both": {
+        "compound": [
+          5,
+          8,
+          180
+        ],
+        "isolation": [
+          8,
+          12,
+          90
+        ]
+      }
     }
   },
   "principles": [
@@ -28,6 +63,13 @@
       "app": "The Progress tab counts your last 7 days against this. For strength, the same guideline suggests loads around 80% of your max for 2 to 3 sets.",
       "source": "ACSM position stand, 2026",
       "url": "https://acsm.org/resistance-training-guidelines-update-2026/",
+      "kind": "study"
+    },
+    {
+      "title": "Two days per muscle is a handy way to fit your sets",
+      "app": "The dots in Progress count days with at least 2 sets for a muscle. When weekly sets are the same, once or several times a week builds about the same muscle, so missing a day matters less than missing sets.",
+      "source": "Schoenfeld et al., Journal of Sports Sciences, 2019",
+      "url": "https://pubmed.ncbi.nlm.nih.gov/30558493/",
       "kind": "study"
     },
     {
@@ -55,6 +97,13 @@
       "title": "Small jumps, and a step back when stuck",
       "app": "If the next weight is more than 10% heavier, you earn 2 extra reps first. After 3 sessions without progress, or 4 weeks away, the weight drops about 10%. These numbers are common coaching practice, not a study result.",
       "kind": "practice"
+    },
+    {
+      "title": "Easy weeks are for feeling tired, not for growing more",
+      "app": "In a 9 week trial, a full week off in the middle did not change muscle growth and cost a little strength. The app only suggests an easy week when several exercises are stuck together, keeps you training, and leaves the choice to you.",
+      "source": "Coleman et al., PeerJ, 2024",
+      "url": "https://doi.org/10.7717/peerj.16777",
+      "kind": "study"
     }
   ]
 }

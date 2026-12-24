@@ -146,3 +146,10 @@ select{appearance:none;padding-right:34px;background-image:linear-gradient(45deg
 #nav a[aria-current] svg{stroke-width:2.6}
 @media (prefers-reduced-motion:no-preference){.pop .tick i{animation:pop .28s cubic-bezier(.3,1.6,.5,1)}.pop{animation:glow .5s ease-out}.pr svg{animation:pop .45s .15s cubic-bezier(.3,1.7,.5,1) backwards}}
 @keyframes pop{0%{transform:scale(.6)}100%{transform:none}}@keyframes glow{0%{background:var(--grn)}}
+
+/* training days, body weight, easy week */
+.bars>div{grid-template-columns:100px 1fr 32px 24px;gap:9px}.bars em{display:flex;gap:4px;justify-content:flex-end}.bars em i{position:static;width:10px;height:10px;border-radius:50%;background:var(--line)}.bars em i.on{background:var(--grn)}
+.gaps{margin:10px 0;font-size:15px}.gaps p+p{margin-top:8px}.gaps p b{display:block;font-size:14px;color:var(--mut);font-weight:600}
+.bwt{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:4px 0 8px}.bwt strong{display:block;font-size:26px;font-weight:800;font-stretch:112%;line-height:1.2}.bwt span{font-size:15px;color:var(--mut)}.bwt .btn{flex:none}
+.note.ease{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 4px 4px 14px}.wt{margin:2px 0 0 4px}
+.xc .wt.btn{margin:0;padding:8px 16px}.line text{paint-order:stroke;stroke:var(--bg);stroke-width:5px;stroke-linejoin:round}

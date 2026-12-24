@@ -18,9 +18,10 @@ A gym log for your phone. Build routines, log each set, and see a suggested weig
 - Supersets: join two or more exercises and do them round by round, with one rest after each round.
 - Body maps: what a routine works, your last 7 days, and all your routines together.
 - Bring in your history from Hevy, Strong or FitNotes (CSV export), with your routines.
-- Routine check: after about 3 weeks, at most two suggestions a week to add a set, remove a set or swap an exercise. You accept or decline each one.
+- Routine check: after about 3 weeks, at most two suggestions a week to add a set, remove a set, swap an exercise or take an easy week. You accept or decline each one.
 - "Ask my coach" puts your question and training into a text you can send to a coach or chat app of your choice.
-- Sets per muscle, history and personal bests.
+- Sets per muscle, how many days you trained each one, history and personal bests.
+- Body weight log. It counts in pull-ups, chin-ups and dips, where you lift your own weight.
 
 ## Privacy, cost and security
 

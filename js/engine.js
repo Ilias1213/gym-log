@@ -1,4 +1,5 @@
 // Works out the suggested weight and reps. Pure functions: no screen, no storage.
+export const MUSCLES = ['chest', 'lats', 'middle back', 'shoulders', 'biceps', 'triceps', 'forearms', 'abdominals', 'quadriceps', 'hamstrings', 'glutes', 'calves', 'traps', 'lower back', 'abductors', 'adductors', 'neck'];
 export const DEFAULT_RULES = {
   maxJump: 0.1, deload: 0.1, stallSessions: 3, gapHoldDays: 14, gapReduceDays: 28, weeklySets: 10,
   ranges: {
@@ -24,8 +25,14 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const e1rm = (w, r, rir = 0) => (r + rir <= 1 ? w : w * (1 + (r + rir) / 30));
 export const repsAt = (max, w, rir = 0) => Math.floor((max / w - 1) * 30 - rir + 1e-6);
 
-export const isBodyweight = ex => ex.eq === 'body only' || /\b(pull-?ups?|chin-?ups?|dips?)\b/i.test(ex.name) && !/machine|cable|assist/i.test(ex.name + ex.eq);
+export const isBodyweight = ex => ex.eq === 'body only' || /\b(pull-?ups?|chin-?ups?|dips?)\b/i.test(ex.name) && !/machine|cable|assist|squat/i.test(ex.name + ex.eq);
 export const isAssisted = ex => /assisted/i.test(ex.name) && /pull-?up|chin-?up|\bdips?\b/i.test(ex.name); // here the weight is help: less is harder
+export const usesBody = ex => /\b(pull-?ups?|chin-?ups?|dips?)\b/i.test(ex.name) && !/machine|cable|assist|squat|floor|bench(es| leg| dip)|elbow|scapula|exercise ball|pulldown/i.test(ex.name + ex.eq); // you lift your whole body
+/** What a set really moves. kg = your body weight; without one, a fixed stand-in keeps sessions comparable. */
+export const lifted = (ex, w, kg) => (isAssisted(ex) ? Math.max(1, (kg || 75) - w) : usesBody(ex) ? (kg || 75) + w : isBodyweight(ex) ? 50 + w : w);
+export const power = (ex, s, kg, rir = 0) => { const l = lifted(ex, s.w, kg); return l > 0 ? e1rm(l, s.r, rir) : s.r; };
+/** Body weight on a date: the last one logged before it, or the first one after. log: oldest first. */
+export const bodyAt = (log, t) => { let v = log[0]?.kg ?? null; for (const x of log) { if (x.t > t) break; v = x.kg; } return v; };
 export function stepFor(ex, item, prefs) {
   if (item.step > 0) return item.step;
   const s = prefs.steps, e = ex.eq;
@@ -111,7 +118,7 @@ export function suggest({ item, ex, history, prefs, rules = DEFAULT_RULES, now =
     const a = past[stuck - 1], b = past[stuck];
     const same = topset ? b.sets[0].w === W : b.sets.some(s => s.w === W) && a.sets.some(s => s.w === W) && Math.max(...b.sets.map(s => s.w)) <= Math.max(...a.sets.map(s => s.w));
     const more = topset ? a.sets[0].r > b.sets[0].r : total(a) > total(b);
-    if (!same || more || b.hurt) break;
+    if (!same || more || b.hurt || (last.kg && b.kg && last.kg > b.kg * 1.01)) break; // same reps with a heavier body is progress
     stuck++;
   }
   if (stuck >= rules.stallSessions && W > 0 && prefs.stall === 'reset' && !assisted) {
@@ -143,7 +150,7 @@ export function suggest({ item, ex, history, prefs, rules = DEFAULT_RULES, now =
     if (twice && !(past[1] && made(past[1]))) return { sets: at(W, prevReps), kind: 'hold', reason: `You reached ${goal} ${word}. Do it once more to confirm, then the weight goes up.` };
     const jumps = prefs.pace === 'fast' && !assisted && !big && judged(last).every(s => s.r >= goal + 3) && 2 * step / W <= rules.maxJump ? 2 : 1;
     const w = assisted ? next : clean(W + jumps * step);
-    const reps = linear || assisted || secs ? lo : bw ? prevReps.map(r => Math.max(lo, r - 2)) : prevReps.map(r => clamp(repsAt(e1rm(W, r), w), lo, hi));
+    const reps = linear || assisted || secs ? lo : bw ? prevReps.map(r => (last.kg ? clamp(repsAt(e1rm(last.kg + W, r), last.kg + w), lo, hi) : Math.max(lo, r - 2))) : prevReps.map(r => clamp(repsAt(e1rm(W, r), w), lo, hi));
     return { sets: at(w, reps), kind: 'up', reason: `You reached ${goal} ${word} at ${fmt(W)} kg. ${assisted ? `Take ${fmt(W - w)} kg of help off.` : `Add ${fmt(w - W)} kg.`}` };
   }
 
@@ -168,6 +175,23 @@ export function suggest({ item, ex, history, prefs, rules = DEFAULT_RULES, now =
     : canLoad ? `Same weight, more ${word}. ${topset ? 'When your top set hits' : 'When every set hits'} ${goal}, the weight goes up.`
     : `Beat last time by ${secs ? '5 seconds' : 'a rep'}${twice ? ' on one set' : ' per set'}.`;
   return { sets, kind: 'reps', reason: why + stuckNote };
+}
+
+/** History without easy weeks: pick up from the last normal session, with a clean slate for "stuck". Newest first. */
+export function sinceEasy(h) {
+  const i = h.findIndex(x => x.light); if (i < 0) return h;
+  const base = h.slice(i).find(x => !x.light); if (!base) return h;
+  return i ? [...h.slice(0, i), base] : [{ ...base, date: h[0].date }];
+}
+/** An easy week session: about 10% lighter than the last normal one, or fewer reps when there is no weight to lower. */
+export function easySets({ item, ex, history, prefs, rules = DEFAULT_RULES }) {
+  const last = history.find(h => !h.light && (h.unit || 'reps') === (item.unit || 'reps') && h.sets.some(s => s.r > 0)); if (!last) return null;
+  const step = stepFor(ex, item, prefs), done = last.sets.filter(s => s.r > 0);
+  const sets = Array.from({ length: item.sets }, (_, i) => {
+    const x = done[Math.min(i, done.length - 1)], w = isAssisted(ex) ? clean(x.w + step) : x.w > 0 ? drop(x.w, rules.deload, step, isBodyweight(ex)) : x.w;
+    return { w, r: w !== x.w ? x.r : Math.max(1, Math.round(x.r * 0.75)) };
+  });
+  return { sets, kind: 'easy', reason: 'Easy week: lighter on purpose. Stop about 3 reps before failure.' };
 }
 
 /** Targets for the sets still to do, adjusted to what was really lifted so far. */
@@ -219,6 +243,14 @@ export function countSets(list, find) {
   for (const { exId, n } of list) { const ex = find(exId); if (!ex || ex.cat === 'stretching' || ex.cat === 'cardio') continue; ex.prim.forEach(p => add(p, n)); ex.sec.forEach(p => add(p, n / 2)); }
   return m;
 }
+/** On how many of the last 7 days each muscle got at least 2 sets. Helper muscles count as half. */
+export function weeklyDays(workouts, find, now = Date.now()) {
+  const days = new Map(), out = {};
+  for (const w of workouts) if (now - w.start < 7 * DAY) { const k = new Date(w.start).toDateString(); days.set(k, [...(days.get(k) || []), ...w.entries.map(e => ({ exId: e.exId, n: e.sets.filter(s => !s.warm).length }))]); }
+  for (const list of days.values()) hits(countSets(list, find), out);
+  return out;
+}
+export const hits = (m, out = {}) => { for (const k in m) if (m[k] >= 2) out[k] = (Object.hasOwn(out, k) ? out[k] : 0) + 1; return out; };
 export function weeklySets(workouts, find, now = Date.now()) {
   const m = {};
   for (const w of workouts) if (now - w.start < 7 * DAY) for (const e of w.entries) {

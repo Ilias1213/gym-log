@@ -5,24 +5,37 @@ const DAY = 864e5, WEEK = 7 * DAY;
 export const LIMITS = { perWeek: 2, quiet: 28 * DAY, minDays: 20, minWorkouts: 6, high: 20, maxSets: 5, sessionSets: 25, focus: 1.2 };
 const MAIN = ['chest', 'lats', 'middle back', 'shoulders', 'biceps', 'triceps', 'quadriceps', 'hamstrings', 'glutes', 'calves'];
 const real = e => e.sets.filter(s => !s.warm);
-const score = h => Math.max(...h.sets.map(s => (s.w > 0 ? e1rm(s.w, s.r, s.rir || 0) : s.r)));
+const score = h => h.score ?? Math.max(...h.sets.map(s => (s.w > 0 ? e1rm(s.w, s.r, s.rir || 0) : s.r)));
 const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
 
 /** 'up', 'flat', 'down', or null when there are too few normal sessions to say. history: newest first. */
 export function trend(history, now) {
-  const h = history.filter(x => !x.easy && !x.hurt && now - x.date < 28 * DAY && x.sets.length).map(score);
+  const h = history.filter(x => !x.easy && !x.light && !x.hurt && now - x.date < 28 * DAY && x.sets.length).map(score);
   if (h.length < 4) return null;
   const c = avg(h.slice(0, 2)) / avg(h.slice(-2)) - 1;
   return c < -0.03 ? 'down' : c > 0.01 ? 'up' : 'flat';
 }
 /** Sessions since the last personal best, or 0 if a break or pain explains it. */
 export function stuckFor(history, reset) {
-  const h = history.filter(x => !x.easy && !x.hurt && x.sets.length); if (h.length < 7) return 0;
+  const h = history.filter(x => !x.easy && !x.light && !x.hurt && x.sets.length); if (h.length < 7) return 0;
   const s = h.map(score); let best = h.length - 1;
   for (let i = h.length - 2; i >= 0; i--) if (s[i] > s[best] * 1.005) best = i;
   if (h.slice(0, best).some((x, i) => h[i + 1].date && x.date - h[i + 1].date > 14 * DAY)) return 0;
   const top = x => Math.max(...x.sets.map(y => y.w)), lowered = h.slice(0, best).some(x => top(x) < top(h[best]) * 0.96);
   return best >= (reset && lowered ? 6 : 8) && (!reset || lowered || top(h[best]) === 0) ? best : 0;
+}
+/**
+ * Several exercises stuck at the same time, after 4 weeks without a break. Kept strict on purpose:
+ * in a controlled trial an easy week did not add muscle and cost a little strength.
+ */
+export function tired({ state, find, history, now }) {
+  const all = state.workouts, asked = state.checks?.['ease:week'];
+  if (!all.length || now - all[0].start < 28 * DAY || now - all.at(-1).start > WEEK || now - (asked ?? -Infinity) < 35 * DAY) return null;
+  const recent = all.filter(w => now - w.start < 28 * DAY), t = [now - 28 * DAY, ...recent.map(w => w.start)];
+  if (t.some((x, i) => i && x - t[i - 1] >= WEEK)) return null; // already had an easy stretch
+  const ids = [...new Set(recent.flatMap(w => w.entries.filter(e => e.unit !== 'sec').map(e => e.exId)))].filter(id => find(id));
+  const got = ids.map(id => trend(history(id), now)).filter(Boolean), stuck = got.filter(x => x !== 'up').length;
+  return stuck >= 3 && stuck >= got.length * 0.6 && got.includes('down') ? { stuck, of: got.length } : null;
 }
 /** Average weekly sets per muscle over the last 3 weeks, and the best single week. Helper muscles count half. */
 export function volume(workouts, find, now) {
@@ -38,7 +51,7 @@ export function volume(workouts, find, now) {
  */
 export function review({ state, target, find, history, sore, options, now = Date.now() }) {
   const all = state.workouts, checks = state.checks || {}, L = LIMITS;
-  if (!all.length || now - all[0].start < L.minDays * DAY) return [];
+  if (!all.length || now - all[0].start < L.minDays * DAY || (state.light && now - state.light < 14 * DAY)) return []; // quiet during an easy week and two weeks after
   const recent = all.filter(w => now - w.start < 21 * DAY); if (recent.length < L.minWorkouts || now - all.at(-1).start > 10 * DAY) return [];
   const room = L.perWeek - Object.values(checks).filter(t => now - t < WEEK).length; if (room <= 0) return [];
   const items = state.routines.flatMap(r => r.items.map(it => ({ r, it, ex: find(it.exId) }))).filter(x => x.ex && x.it.unit !== 'sec' && x.ex.cat !== 'stretching' && x.ex.cat !== 'cardio');
@@ -74,11 +87,15 @@ export function review({ state, target, find, history, sore, options, now = Date
     const x = mine.filter(y => y.it.sets < L.maxSets && y.r.items.reduce((a, i) => a + i.sets, 0) < L.sessionSets).sort((a, b) => (b.ex.mech === 'isolation') - (a.ex.mech === 'isolation') || a.it.sets - b.it.sets)[0]; if (!x) continue;
     out.push({ key: 'add:' + m, type: 'add', exId: x.it.exId, routineId: x.r.id, muscle: m, facts: { sets: x.it.sets, week: vol.avg(m), goal: goalOf(m) }, rank: focus.includes(m) ? 3 : 4 + vol.avg(m) / 100 }); touched.add(m);
   }
+  // 5. An easy week instead of picking at single exercises. Pain still comes first.
+  const worn = tired({ state, find, history, now });
+  if (worn) return [...out.filter(s => s.rank === 0), { key: 'ease:week', type: 'ease', facts: worn, rank: 1 }].slice(0, room);
   return out.sort((a, b) => a.rank - b.rank).slice(0, room);
 }
 
 /** Apply one accepted suggestion to the routines. Returns true if something changed. */
 export function applyReview(state, s, choice) {
+  if (s.type === 'ease') { state.light = new Date().setHours(0, 0, 0, 0) + 7 * DAY; return true; }
   let hit = false;
   for (const r of state.routines) for (const it of r.items) {
     if (it.exId !== s.exId) continue;

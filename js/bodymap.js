@@ -7,11 +7,11 @@ const PARTS = { chest: ['chest'], abdominals: ['abs', 'obliques'], biceps: ['bic
 const BACK = ['traps', 'lats', 'middle back', 'lower back', 'glutes', 'hamstrings', 'abductors', 'triceps', 'calves'];
 const LOW = ['quadriceps', 'hamstrings', 'calves', 'glutes', 'adductors', 'abductors'];
 function side(name, level, box) {
-  const by = {}; for (const m in level) for (const p of PARTS[m] || []) by[p] = Math.max(by[p] || 0, level[m]);
+  const by = {}; for (const m in level) for (const p of Object.hasOwn(PARTS, m) ? PARTS[m] : []) by[p] = Math.max(by[p] || 0, level[m]);
   return `<svg class="bm" viewBox="${box}" aria-hidden="true">${SHAPES[name].map(([p, list]) => list.map(s => `<polygon class="l${by[p] || 0}" points="${s}"/>`).join('')).join('')}</svg>`;
 }
 /** level: { muscle: 0 to 3 }. Returns the front and back views. */
 export const bodyMap = level => side('front', level, '0 0 100 200') + side('back', level, '0 0 100 200');
 export const levelsOf = ex => ({ ...Object.fromEntries(ex.sec.map(m => [m, 1])), ...Object.fromEntries(ex.prim.map(m => [m, 3])) });
 /** Small round picture for exercises without a photo: the part of the body that works, up close. */
-export const bodyThumb = ex => { const m = ex.prim[0]; return m && PARTS[m] ? side(BACK.includes(m) ? 'back' : 'front', levelsOf(ex), LOW.includes(m) ? '0 82 100 100' : m === 'neck' ? '15 -5 70 70' : '0 12 100 100') : ''; };
+export const bodyThumb = ex => { const m = ex.prim[0]; return m && Object.hasOwn(PARTS, m) ? side(BACK.includes(m) ? 'back' : 'front', levelsOf(ex), LOW.includes(m) ? '0 82 100 100' : m === 'neck' ? '15 -5 70 70' : '0 12 100 100') : ''; };
