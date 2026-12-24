@@ -185,12 +185,13 @@ export function liveTargets(entry, step, prefs, floor = 0) {
       } else if (from.plan.w !== null && from.w !== from.plan.w) {
         const w = clean(Math.max(0, plan.w + (from.w - from.plan.w)));
         const r = plan.w > 0 && w > 0 && plan.r && entry.unit !== 'sec' && !entry.assisted ? clamp(repsAt(e1rm(plan.w, plan.r), w), 1, Math.max(entry.repMax, plan.r) + 5) : plan.r;
-        t = { w, r };
+        // Follow the reps you really got; fall back on an estimate if only the weight is known.
+        t = { w, r: from.got && plan.r && from.plan.r ? clamp(from.got + plan.r - from.plan.r, 1, Math.max(entry.repMax, plan.r, from.got) + 5) : r };
       } else if (plan.r === null && from.r) t.r = from.r;
     }
     out.push(t);
-    if (s.w !== null) from = { i, w: s.w, r: s.r ?? (from && from.r), plan };
-    else if (s.r !== null && from) from = { ...from, r: s.r };
+    if (s.w !== null) from = { i, w: s.w, r: s.r ?? (from && from.r), got: s.r, plan };
+    else if (s.r !== null && from) from = { ...from, r: s.r, got: s.r };
   });
   // Warm-ups climb towards the first real set, for fewer reps each time.
   const k = entry.sets.findIndex(s => !s.warm), goal = k < 0 ? null : entry.sets[k].w ?? out[k].w, count = entry.sets.filter(s => s.warm).length;

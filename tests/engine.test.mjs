@@ -186,3 +186,8 @@ test('warm-ups are not counted as weekly sets', () => {
   const m = weeklySets([{ start: Date.now(), entries: [{ exId: 'a', sets: [{ w: 40, r: 8, warm: true }, { w: 80, r: 8 }] }] }], () => ({ cat: 'strength', prim: ['chest'], sec: ['triceps'] }));
   assert.equal(m.chest, 1); assert.equal(m.triceps, 0.5);
 });
+test('later sets follow what you really lifted', () => {
+  const e = { unit: 'reps', repMin: 6, repMax: 10, sug: { sets: [{ w: 62.5, r: 8 }, { w: 62.5, r: 8 }, { w: 62.5, r: 7 }] }, sets: [{ w: 102.5, r: 8, done: true }, { w: null, r: null }, { w: null, r: null }] };
+  assert.deepEqual(liveTargets(e, 2.5, DEFAULT_PREFS).slice(1), [{ w: 102.5, r: 8 }, { w: 102.5, r: 7 }]);
+  e.sets[0].r = null; assert.ok(liveTargets(e, 2.5, DEFAULT_PREFS)[1].r >= 1);
+});
