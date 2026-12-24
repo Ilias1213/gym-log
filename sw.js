@@ -1,6 +1,6 @@
 // Offline support. Each release is downloaded completely, then swapped in at once.
 // VERSION is a fingerprint of the app files: run `node tools/stamp.mjs` after any change.
-const VERSION = 'a269845cab40';
+const VERSION = '0351d10f2c59';
 const APP = 'nextset-app-' + VERSION, PICS = 'nextset-pics';
 const SHELL = ['./', 'css/app.css', 'fonts/archivo.woff2', 'manifest.webmanifest', 'icons/192.png', 'data/exercises.json', 'data/science.json', 'js/main.js', 'js/engine.js', 'js/store.js', 'js/catalog.js', 'js/science.js', 'js/timer.js', 'js/body.js', 'js/coach.js'];
 self.addEventListener('install', e => e.waitUntil((async () => {

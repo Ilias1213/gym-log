@@ -4,6 +4,8 @@ A gym log for your phone. Build routines, log each set, and see a suggested weig
 
 **Install on Android:** open the app link in Chrome, tap the menu, then "Add to Home screen" or "Install app". It works offline after the first load.
 
+**Install on a PC:** open the link in Chrome or Edge and click the install icon in the address bar. Each device keeps its own log: use a backup file to copy it over.
+
 ## What it does
 
 - 897 exercises with instructions, most with start and end photos. Search wger.de for more, or create your own.
