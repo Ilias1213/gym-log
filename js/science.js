@@ -19,17 +19,17 @@ export const pending = () => !!(latest && state.rules && latest.version > state.
 export function accept() { state.rules = { version: latest.version, rules: cleanRules(latest.rules), principles: latest.principles, updated: latest.updated }; save(); }
 export function skip() { state.rules.skipped = latest.version; save(); }
 
-const CACHE = 'nextset.studies';
-const Q = 'TITLE:("resistance training" OR "strength training" OR "resistance exercise" OR "muscle hypertrophy") AND TITLE:(volume OR load OR loading OR failure OR frequency OR "rest interval" OR repetitions OR hypertrophy OR progression OR "range of motion" OR periodization) AND (PUB_TYPE:"meta-analysis" OR PUB_TYPE:"systematic review") NOT TITLE:(patients OR cancer OR older OR elderly OR disease OR children OR adolescents OR supplementation OR protein OR cardiac OR osteoarthritis OR obesity OR toxin OR cardiometabolic OR "blood flow")';
+const CACHE = 'nextset.studies2';
+const Q = 'TITLE:("resistance training" OR "strength training" OR "resistance exercise" OR hypertrophy) AND TITLE:(volume OR load OR loading OR failure OR frequency OR "rest interval" OR repetitions OR hypertrophy OR progression OR "range of motion" OR periodization) AND (PUB_TYPE:"meta-analysis" OR PUB_TYPE:"systematic review") NOT TITLE:(patients OR cancer OR older OR elderly OR disease OR children OR adolescents OR supplementation OR protein OR cardiac OR osteoarthritis OR obesity OR toxin OR masseter OR prostatic OR nitrate OR carbohydrate OR creatine OR cardiometabolic OR "blood flow")';
 export async function studies() {
   let old = null; try { old = JSON.parse(localStorage.getItem(CACHE)); } catch {}
   if (old && Date.now() - old.at < 864e5) return old;
   try {
     const u = new URL('https://www.ebi.ac.uk/europepmc/webservices/rest/search');
-    u.search = new URLSearchParams({ query: Q, format: 'json', pageSize: '10', resultType: 'lite', sort: 'P_PDATE_D desc' });
+    u.search = new URLSearchParams({ query: Q, format: 'json', pageSize: '40', resultType: 'lite', sort: 'P_PDATE_D desc' });
     const res = await fetch(u, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(12000) });
     if (!res.ok) throw new Error();
-    const list = (await res.json()).resultList.result.map(r => ({ title: String(r.title || '').replace(/<[^>]*>/g, '').slice(0, 300), journal: String(r.journalTitle || '').slice(0, 80), date: String(r.firstPublicationDate || '').slice(0, 10), url: `https://europepmc.org/article/${encodeURIComponent(r.source)}/${encodeURIComponent(r.id)}` }));
+    const list = (await res.json()).resultList.result.map(r => ({ title: String(r.title || '').replace(/<[^>]*>/g, '').slice(0, 300), journal: String(r.journalTitle || '').slice(0, 80), date: String(r.firstPublicationDate || '').slice(0, 10), url: `https://europepmc.org/article/${encodeURIComponent(r.source)}/${encodeURIComponent(r.id)}` })).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10);
     const now = { at: Date.now(), list }; try { localStorage.setItem(CACHE, JSON.stringify(now)); } catch {}
     return now;
   } catch { return old || { list: [], failed: true }; }
