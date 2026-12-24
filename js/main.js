@@ -5,6 +5,7 @@ import * as sci from './science.js';
 import * as timer from './timer.js';
 import { AREAS, BODY, listed, areasOf, worst, suggestFor } from './body.js';
 import { summary as coachText } from './coach.js';
+import { review, applyReview } from './review.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const app = $('#app'), restBar = $('#rest'), nav = $('#nav'), dlg = $('#dlg');
@@ -82,6 +83,29 @@ async function backup() { // the share sheet can put it in Drive or mail, so it 
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name + '.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); done('Backup saved to your downloads.');
 }
 
+// ---------- routine check ----------
+function swapOptions(id) { // same muscle, same kind of movement, not already used, easy on sore areas
+  const ex = look(id); if (!ex) return []; const used = new Set(state.routines.flatMap(r => r.items.map(i => i.exId))), gear = new Set(), out = [];
+  const fits = ex.prim.length ? cat.search({ muscle: ex.prim[0] }).filter(x => x.id !== id && !used.has(x.id) && x.cat === 'strength' && x.force !== 'static' && (!ex.mech || x.mech === ex.mech) && (/deadlift/i.test(ex.name) || !/deadlift/i.test(x.name)) && !soreIn(x.id).length && !historyOf(x.id).slice(0, 3).some(h => h.hurt)) : [];
+  for (const x of fits) if (!gear.has(x.eq)) { gear.add(x.eq); out.push(x); } // different equipment first
+  return [...out, ...fits.filter(x => !out.includes(x))].slice(0, 3);
+}
+const picks = {};
+const checks = () => review({ state, target: sci.rules().weeklySets, find: look, history: historyOf, sore: soreIn, options: swapOptions });
+function viewCheck() {
+  const list = state.active ? [] : checks(); if (!list.length) return '';
+  const sets = x => fmt(Math.round(x));
+  return `<section class="check"><h2>Routine check</h2>${list.map(s => {
+    const nm = esc(nameOf(s.exId)), f = s.facts, r = s.routineId && esc(routine(s.routineId).name), m = s.muscle;
+    const title = s.type === 'add' ? `Add a set to ${nm}` : s.type === 'cut' ? `Remove a set from ${nm}` : `Swap ${nm}`;
+    const why = s.type === 'add' ? `${cap(m)}: about ${sets(f.week)} sets a week, under the ${sets(f.goal)} to aim for. Your lifts there are not dropping. In ${r}, go from ${f.sets} to ${f.sets + 1} sets.`
+      : s.type === 'cut' ? `${cap(m)}: about ${sets(f.week)} sets a week, and your lifts are going down. Less may help you recover. In ${r}, go from ${f.sets} to ${n(f.sets - 1, "set")}.`
+      : f.stuck ? `No new best in ${f.stuck} sessions${state.prefs.stall === 'reset' ? ', even after going lighter' : ''}. A similar exercise can get you moving again.` : `It hurt or had to be kept easy in ${f.hurts} of your last ${f.of} sessions. These avoid the areas you marked.`;
+    const on = s.options && (s.options.some(o => o.id === picks[s.key]) ? picks[s.key] : s.options[0].id);
+    return `<div class="ci"><h3>${title}</h3><p>${why}</p>${s.options ? `<div class="opts" role="group" aria-label="Replace with">${s.options.map(o => `<button data-act="ckpick" data-k="${esc(s.key)}" data-id="${esc(o.id)}" aria-pressed="${o.id === on}">${thumb(o)}<span>${esc(nameOf(o.id))}</span></button>`).join('')}</div>` : ''}<div class="two-b">${btn('ckapply', s.options ? 'Swap to this' : 'Apply', 'main small', `data-k="${esc(s.key)}" data-id="${esc(on || '')}"`)}${btn('cklater', 'Not now', 'plain small', `data-k="${esc(s.key)}"`)}</div></div>`;
+  }).join('')}</section>`;
+}
+
 // ---------- train ----------
 function nextRoutine() { const r = state.routines; if (!r.length) return null; const i = r.findIndex(x => x.id === state.lastRoutineId); return r[(i + 1) % r.length]; }
 const lastDone = id => { for (let i = state.workouts.length - 1; i >= 0; i--) if (state.workouts[i].routineId === id) return state.workouts[i].start; return null; };
@@ -92,6 +116,7 @@ function viewTrain() {
   if (a) h += `<section class="hero"><p>In progress</p><h2>${esc(a.name)}</h2><a class="btn main wide" href="#/workout">Resume workout</a></section>`;
   else if (next?.items.length) h += `<section class="hero"><p>Next up</p><h2>${esc(next.name)}</h2><ol class="plan">${next.items.map(it => { const s = suggestion(it), x = s.sets[0]; return `<li><span>${esc(nameOf(it.exId))}</span><b class="${s.kind}">${x.r === null ? 'new' : setText(x, it.unit)}</b></li>`; }).join('')}</ol>${btn('start', 'Start workout', 'main wide', `data-id="${next.id}"`)}</section>`;
   else if (!state.routines.length) h += `<section class="empty"><h2>Build your first routine</h2><p>Pick exercises from the list and set your sets and reps. From the second session on, you get a suggested weight and reps for every set.</p></section>`;
+  h += viewCheck();
   if (state.routines.length) h += `<h2 class="sec">Your routines</h2><ul class="rows">${state.routines.map(r => { const d = lastDone(r.id); return `<li><a href="#/routine/${r.id}"><strong>${esc(r.name)}</strong><span class="clip">${r.items.map(i => esc(nameOf(i.exId))).join(', ') || 'No exercises yet'}</span>${d ? `<span>Last done ${ago(d)}</span>` : ''}</a>${a || !r.items.length ? '' : btn('start', 'Start', 'soft small', `data-id="${r.id}"`)}</li>`; }).join('')}</ul>`;
   return h + `<div class="stack gap">${btn('newroutine', 'New routine', state.routines.length ? 'wide' : 'main wide')}${a ? '' : btn('freestyle', 'Start an empty workout', 'plain wide')}</div>`;
 }
@@ -418,6 +443,13 @@ const A = {
     openPicker(feeling(e.exId) !== 'bad' ? own : near.find(safe) || '');
   },
   feel(d) { const a = state.active; (a.feel ||= {})[d.a] = d.v; a.feelOpen = false; refreshActive(); render(); },
+  ckpick(d) { picks[d.k] = d.id; const y = scrollY; render(); scrollTo({ top: y, behavior: 'instant' }); },
+  cklater(d) { state.checks[d.k] = Date.now(); save(); render(); toast('Okay, nothing changed. It stays quiet about this for 4 weeks.'); },
+  ckapply(d) {
+    const s = checks().find(x => x.key === d.k); if (!s) return render();
+    if (s.type === 'swap') keep(d.id); const ok = applyReview(state, s, d.id); state.checks[d.k] = Date.now(); save(); render();
+    toast(ok ? 'Routine updated. You can change it back in the routine editor.' : 'That exercise is already in the routine, so nothing changed.');
+  },
   painpick() {
     const a = state.active, picked = new Set(a.extra || []), sets = Object.fromEntries(Object.entries(BODY).map(([k, l]) => [k, l.filter(x => !state.prefs.sore.includes(x))]));
     dlg.innerHTML = `<h2>Where does it hurt?</h2>${chipSets(sets, 'none', [...picked])}<div class="stack"><button class="btn main" value="ok">Save</button><button class="btn plain" value="">Cancel</button></div>`;

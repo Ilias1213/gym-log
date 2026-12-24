@@ -2,7 +2,7 @@
 import { DEFAULT_PREFS } from './engine.js';
 import { AREAS } from './body.js';
 const KEY = 'nextset.v1';
-export const fresh = () => ({ v: 1, prefs: structuredClone(DEFAULT_PREFS), routines: [], custom: {}, workouts: [], active: null, lastRoutineId: null, rules: null, names: {}, backup: { at: 0, snooze: 0 } });
+export const fresh = () => ({ v: 1, prefs: structuredClone(DEFAULT_PREFS), routines: [], custom: {}, workouts: [], active: null, lastRoutineId: null, rules: null, names: {}, backup: { at: 0, snooze: 0 }, checks: {} });
 
 // Imported files are untrusted: every field is rebuilt, never copied blindly.
 const num = (x, a, b, d) => { const n = typeof x === 'number' ? x : NaN; return Number.isFinite(n) && n >= a && n <= b ? n : d; };
@@ -41,6 +41,7 @@ export function sanitize(x) {
   }).filter(Boolean).sort((a, b) => a.start - b.start);
   s.lastRoutineId = id(x.lastRoutineId);
   for (const [k, v] of Object.entries(obj(x.names)).slice(0, 2000)) if (id(k) && str(v, 60).trim()) s.names[k] = str(v, 60).trim();
+  for (const [k, v] of Object.entries(obj(x.checks)).slice(-200)) if (/^(add|cut|swap):[\w.\- ]{1,120}$/.test(k)) s.checks[k] = num(v, 0, 4e12, 0);
   s.backup = { at: num(obj(x.backup).at, 0, 4e12, 0), snooze: num(obj(x.backup).snooze, 0, 1e5, 0) };
   return s;
 }
