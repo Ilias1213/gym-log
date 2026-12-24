@@ -167,3 +167,13 @@ select{appearance:none;padding-right:34px;background-image:linear-gradient(45deg
 
 /* drawings */
 :root{--art:#3A485C}.demo{background:var(--art);aspect-ratio:4/3}.demo img,.thumb img{filter:none}.thumb:not(.drawn){background:var(--art)}.thumb img{transform:scale(1.12)}.artn{margin:8px 0 0}
+
+/* finding exercises */
+.sb{position:relative;display:block}.sb svg{position:absolute;left:14px;top:50%;width:22px;height:22px;transform:translateY(-50%);fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;pointer-events:none}.sb input{padding-left:46px;height:52px;border-radius:26px}
+.strip{display:flex;gap:8px;overflow-x:auto;margin:0 -16px;padding:4px 16px 8px;scrollbar-width:none;scroll-padding:0 16px}.strip::-webkit-scrollbar{display:none}
+.parts{gap:4px;padding-bottom:10px}.parts button{flex:none;width:72px;border:0;background:none;padding:2px 0;font-size:13px;font-weight:600;color:var(--mut);display:grid;justify-items:center;gap:6px}
+.pt{width:60px;height:60px;border-radius:20px;background:var(--card);overflow:hidden;display:block;border:2px solid transparent}.pt .bm{width:100%;height:100%}.parts button[aria-pressed=true]{color:var(--ink)}.parts button[aria-pressed=true] .pt{border-color:var(--blue);background:var(--soft)}
+.fc{flex:none;min-height:40px;padding:0 15px;border:0;border-radius:20px;background:var(--card);font-weight:600;font-size:15px;white-space:nowrap;color:var(--ink)}.fc[aria-pressed=true]{background:var(--blue);color:var(--on)}
+.lh{margin:18px 0 4px;font-size:16px}.found{color:var(--mut);font-size:15px;margin:10px 0}
+.ex .thumb{width:64px;height:64px;border-radius:16px}.ex a{gap:14px}.ex li{border-top-color:transparent}.ex li+li{border-top-color:var(--line)}.ex li:last-child{border-bottom-color:transparent}.rows.ex a .two .was{color:var(--blue)}
+.pickd{display:flex;align-items:center;gap:14px}.pickd .btn{flex:1;margin:0;max-width:none}.cho{display:flex}.cho .thumb{width:44px;height:44px;border-radius:50%;border:2px solid var(--bg)}.cho .thumb+.thumb{margin-left:-16px}

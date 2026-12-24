@@ -8,6 +8,7 @@ import { summary as coachText } from './coach.js';
 import { review, applyReview } from './review.js';
 import { bodyMap, bodyThumb, levelsOf } from './bodymap.js';
 import * as ss from './superset.js';
+import { GROUPS, groupOf, relevance } from './finder.js';
 import { readExport, match, rangeFrom } from './import.js';
 
 const $ = (s, r = document) => r.querySelector(s);
@@ -19,7 +20,7 @@ const clock = s => (s < 0 ? '-' : '') + `${Math.floor(Math.abs(s) / 60)}:${Strin
 const day = t => new Date(t).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(new Date(t).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 const ago = t => { const d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? `${d} days ago` : day(t); };
 const number = v => { const x = parseFloat(String(v).replace(',', '.')); return Number.isFinite(x) && x >= 0 ? x : null; };
-const I = { star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z', link: 'M9.5 14.5l5-5M11 7l2-2a4 4 0 0 1 6 6l-2 2M13 17l-2 2a4 4 0 0 1-6-6l2-2', back: 'M15 5l-7 7 7 7', more: 'M5 12h.01M12 12h.01M19 12h.01', check: 'M5 12.5l4.5 4.5L19 7', edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', x: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', train: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12', list: 'M4 6h16M4 12h16M4 18h10', chart: 'M5 19V11M12 19V5M19 19v-6', coach: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5', play: 'M8 5.5v13l10.5-6.5z' };
+const I = { search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20', star: 'M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.9l-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z', link: 'M9.5 14.5l5-5M11 7l2-2a4 4 0 0 1 6 6l-2 2M13 17l-2 2a4 4 0 0 1-6-6l2-2', back: 'M15 5l-7 7 7 7', more: 'M5 12h.01M12 12h.01M19 12h.01', check: 'M5 12.5l4.5 4.5L19 7', edit: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', up: 'M6 15l6-6 6 6', down: 'M6 9l6 6 6-6', x: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', train: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12', list: 'M4 6h16M4 12h16M4 18h10', chart: 'M5 19V11M12 19V5M19 19v-6', coach: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 4.5v5M8 14.5v5', play: 'M8 5.5v13l10.5-6.5z' };
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[k]}"/></svg>`;
 const btn = (act, label, cls = '', data = '') => `<button class="btn ${cls}" data-act="${act}" ${data}>${label}</button>`;
 const ib = (act, ic, label, data = '', cls = '') => `<button class="ib ${cls}" data-act="${act}" aria-label="${esc(label)}" ${data}>${icon(ic)}</button>`;
@@ -172,24 +173,42 @@ function viewRoutine(id) {
 const missing = () => top('Not found', '#/') + '<p class="muted lead">This page no longer exists.</p>';
 
 // ---------- exercises ----------
-let picker = null, filt = { q: '', muscle: '', gear: '' }, shown = 40, net = null;
+let picker = null, filt = { q: '', group: '', muscle: '', gear: '' }, shown = 40, net = null, allYours = false;
+const GEARS = { barbell: 'Barbell', dumbbell: 'Dumbbell', machine: 'Machine', cable: 'Cable', 'body only': 'Bodyweight', 'e-z curl bar': 'EZ bar', kettlebells: 'Kettlebell', bands: 'Bands', 'exercise ball': 'Exercise ball', 'medicine ball': 'Medicine ball', 'foam roll': 'Foam roller', other: 'Other' };
+const relevant = () => relevance({ workouts: state.workouts, routines: state.routines, priority: state.prefs.priority, find: look, sore: soreIn });
+const inRoutine = id => picker?.type === 'routine' && !!routine(picker.id)?.items.some(i => i.exId === id);
 function exRow(ex) {
-  const on = picker?.chosen.includes(ex.id);
-  const meta = [ex.prim.map(cap).join(', '), ex.eq === 'body only' ? 'bodyweight' : ex.eq].filter(Boolean).join(', ');
-  return `<li class="${on ? 'on' : ''}"><a href="#/exercise/${encodeURIComponent(ex.id)}">${thumb(ex)}<span class="two"><strong>${esc(nameOf(ex.id))}</strong><span>${esc(meta)}</span>${soreIn(ex.id).length ? `<span class="sore">Works your ${listed(soreIn(ex.id))}</span>` : ''}</span></a>${picker ? ib('pick', on ? 'check' : 'plus', (on ? 'Remove ' : 'Add ') + ex.name, `data-id="${esc(ex.id)}" aria-pressed="${on}"`, 'pick') : ''}</li>`;
+  const on = picker?.chosen.includes(ex.id), last = historyOf(ex.id)[0], sore = soreIn(ex.id);
+  const what = [ex.prim.map(cap).join(', '), (GEARS[ex.eq] || cap(ex.eq)).toLowerCase()].filter(Boolean).join(', ');
+  const line = inRoutine(ex.id) ? '<span class="was">Already in this routine</span>' : last ? `<span class="was">Last ${esc(setText(last.sets.reduce((a, b) => (b.w > a.w || (b.w === a.w && b.r > a.r) ? b : a)), last.unit))}, ${ago(last.date)}</span>` : '';
+  return `<li class="${on ? 'on' : ''}"><a href="#/exercise/${encodeURIComponent(ex.id)}">${thumb(ex)}<span class="two"><strong>${esc(nameOf(ex.id))}</strong><span>${esc(what)}</span>${line}${sore.length ? `<span class="sore">Works your ${listed(sore)}</span>` : ''}</span></a>${picker ? ib('pick', on ? 'check' : 'plus', (on ? 'Remove ' : 'Add ') + ex.name, `data-id="${esc(ex.id)}" aria-pressed="${on}"`, 'pick') : ''}</li>`;
 }
+const rowsOf = l => `<ul class="rows ex">${l.map(exRow).join('')}</ul>`;
 function exList() {
-  let all = cat.search(filt);
+  const me = relevant(); let { list: all, note } = cat.smart(filt, me.score);
   if (picker?.type === 'swap') { const safe = all.filter(x => !soreIn(x.id).length); all = [...safe, ...all.filter(x => soreIn(x.id).length)]; } // easy on sore areas first
-  return `<ul class="rows ex">${all.slice(0, shown).map(exRow).join('')}</ul>${all.length > shown ? btn('moreex', `Show more (${all.length - shown} left)`, 'wide') : ''}
+  if (picker?.type === 'routine' && !filt.q.trim()) all = [...all.filter(x => !inRoutine(x.id)), ...all.filter(x => inRoutine(x.id))];
+  const browse = !filt.q.trim() && picker?.type !== 'swap', yours = browse ? all.filter(x => me.yours(x) && !inRoutine(x.id)) : [], top5 = allYours ? yours : yours.slice(0, 5), rest = yours.length ? all.filter(x => !yours.includes(x)) : all;
+  return `${note ? `<p class="found">${esc(note)}</p>` : ''}${yours.length ? `<h2 class="sec lh">Your exercises</h2>${rowsOf(top5)}${yours.length > top5.length ? btn('allyours', `Show all ${yours.length} of yours`, 'plain wide') : ''}<h2 class="sec lh">More exercises</h2>` : ''}${rowsOf(rest.slice(0, shown))}${rest.length > shown ? btn('moreex', `Show more (${rest.length - shown} left)`, 'wide') : ''}
     ${all.length ? '' : '<p class="muted lead">Nothing in the built-in list matches.</p>'}
-    ${net ? `<h2 class="sec">From wger.de</h2>${net.busy ? '<p class="muted">Searching online</p>' : net.err ? '<p class="muted">Could not reach wger.de. Check your connection and try again.</p>' : net.list.length ? `<ul class="rows ex">${net.list.map(exRow).join('')}</ul>` : '<p class="muted">No extra results online.</p>'}` : ''}
+    ${net ? `<h2 class="sec">From wger.de</h2>${net.busy ? '<p class="muted">Searching online</p>' : net.err ? '<p class="muted">Could not reach wger.de. Check your connection and try again.</p>' : net.list.length ? rowsOf(net.list) : '<p class="muted">No extra results online.</p>'}` : ''}
     <div class="stack gap">${filt.q.trim().length > 2 && !net ? btn('online', `Search online for “${esc(filt.q.trim())}”`, 'wide') : ''}${btn('custom', 'Create my own exercise', 'plain wide')}</div>`;
 }
-const select = (k, label, opts) => `<select data-filt="${k}" aria-label="${label}"><option value="">${label}</option>${opts.map(o => `<option value="${o}" ${filt[k] === o ? 'selected' : ''}>${cap(o === 'body only' ? 'bodyweight' : o)}</option>`).join('')}</select>`;
+// Body parts with a small body map, then finer muscles if the part has several, then equipment.
+function filters() {
+  const g = filt.group, sub = g && GROUPS[g].length > 1 ? GROUPS[g] : [], c = (act, v, label, on) => `<button class="fc" data-act="${act}" data-v="${v}" aria-pressed="${on}">${label}</button>`;
+  return `<div class="strip parts" data-strip="p">${Object.entries(GROUPS).map(([k, l]) => `<button data-act="fgroup" data-v="${k}" aria-pressed="${g === k}"><span class="pt">${bodyThumb({ prim: g === k && filt.muscle ? [filt.muscle] : l.slice(0, k === 'Back' ? 3 : 2), sec: [] })}</span>${k}</button>`).join('')}</div>${sub.length ? `<div class="strip" data-strip="m">${c('fmus', '', `All ${g.toLowerCase()}`, !filt.muscle)}${sub.map(m => c('fmus', m, cap(m), filt.muscle === m)).join('')}</div>` : ''}<div class="strip" data-strip="g">${Object.entries(GEARS).map(([k, l]) => c('fgear', k, l, filt.gear === k)).join('')}</div>`;
+}
+function refilter() {
+  const box = $('#filters'), at = Object.fromEntries([...box.querySelectorAll('[data-strip]')].map(e => [e.dataset.strip, e.scrollLeft])), act = document.activeElement?.dataset;
+  box.innerHTML = filters(); for (const e of box.querySelectorAll('[data-strip]')) e.scrollLeft = at[e.dataset.strip] || 0;
+  if (act?.act) box.querySelector(`[data-act="${act.act}"][data-v="${act.v}"]`)?.focus({ preventScroll: true });
+  shown = 40; allYours = false; relist();
+}
+const dock = () => (picker?.chosen.length ? `<div class="dock pickd"><span class="cho" aria-hidden="true">${picker.chosen.slice(-4).map(id => thumb(look(id))).join('')}</span>${btn('pickdone', `Add ${n(picker.chosen.length, 'exercise')}`, 'main')}</div>` : '');
 function viewExercises() {
   const title = !picker ? 'Exercises' : picker.type === 'map' ? 'Which exercise is it?' : picker.type === 'swap' ? 'Swap exercise' : 'Add exercises';
-  return (picker ? `<header class="top">${ib('goback', 'back', 'Back')}<h1>${title}</h1></header>` : top(title)) + `<div class="find"><input type="search" id="q" placeholder="Search ${cat.search({}).length} exercises" value="${esc(filt.q)}" autocomplete="off" enterkeyhint="search" aria-label="Search exercises"><div class="fs">${select('muscle', 'Any muscle', cat.MUSCLES)}${select('gear', 'Any equipment', cat.GEAR)}</div></div><div id="list">${exList()}</div>${picker?.chosen.length ? `<div class="dock">${btn('pickdone', `Add ${n(picker.chosen.length, 'exercise')}`, 'main wide')}</div>` : ''}`;
+  return (picker ? `<header class="top">${ib('goback', 'back', 'Back')}<h1>${title}</h1></header>` : top(title)) + `<div class="find"><label class="sb">${icon('search')}<input type="search" id="q" placeholder="Search exercises" value="${esc(filt.q)}" autocomplete="off" enterkeyhint="search" aria-label="Search ${cat.everything().length} exercises"></label></div><div id="filters">${filters()}</div><div id="list">${exList()}</div>${dock()}`;
 }
 function viewExercise(id) {
   const ex = look(id); if (!ex) return missing();
@@ -481,7 +500,7 @@ const A = {
     if (v === 'up') { state.routines.splice(i - 1, 0, state.routines.splice(i, 1)[0]); save(); toast('Moved earlier.'); }
     if (v === 'del' && await ask('Delete this routine?', 'Your past workouts stay in Progress.', [{ label: 'Delete routine', value: 1, cls: 'red' }, { label: 'Keep it', value: null }])) { state.routines.splice(i, 1); save(); go('#/'); }
   },
-  impick(d) { const x = inc.names[+d.i]; picker = { type: 'map', i: +d.i, chosen: [], back: '#/import' }; openPicker(); filt.q = x.name.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim(); if (!cat.search(filt).length) filt.q = filt.q.split(' ').slice(0, 2).join(' '); },
+  impick(d) { const x = inc.names[+d.i]; picker = { type: 'map', i: +d.i, chosen: [], back: '#/import' }; openPicker(); filt.q = x.name.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim(); if (!cat.smart(filt).list.length) filt.q = filt.q.split(' ').slice(0, 2).join(' '); },
   imunit(d) { startImport(inc.text, !!d.v); render(); }, imgo() { doImport(); },
   imove(d) { ss.move(curRoutine().items, +d.i, +d.d); save(); render(); },
   ilink(d) { const it = curRoutine().items[+d.i]; it.link = !it.link; save(); const y = scrollY; render(); scrollTo({ top: y, behavior: 'instant' }); },
@@ -489,17 +508,19 @@ const A = {
   iunit(d) { const it = curRoutine().items[+d.i], s = it.unit === 'sec'; Object.assign(it, s ? { unit: 'reps', repMin: 8, repMax: 12 } : { unit: 'sec', repMin: 20, repMax: 60 }); save(); render(); },
   add(d) { picker = { type: 'routine', id: d.id, chosen: [], back: '#/routine/' + d.id }; openPicker(); },
   addactive() { picker = { type: 'active', chosen: [], back: '#/workout' }; openPicker(); },
-  pick(d) { if (choose(d.id)) return; const y = scrollY; render(); scrollTo(0, y); }, pickback(d) { if (!choose(d.id)) history.back(); },
+  pick(d) { if (choose(d.id)) return; relist(); $('.pickd')?.remove(); app.insertAdjacentHTML('beforeend', dock()); }, pickback(d) { if (!choose(d.id)) history.back(); },
   pickdone() {
     const p = picker, items = p.chosen.map(id => { keep(id); return { exId: id, step: 0, ...defaultsFor(look(id), state.prefs, sci.rules()) }; }); picker = null;
     if (p.type === 'routine') routine(p.id)?.items.push(...items); else state.active?.entries.push(...items.map(entryFrom)); save(); history.back();
   },
+  fgroup(d) { filt.group = filt.group === d.v ? '' : d.v; filt.muscle = ''; refilter(); }, fmus(d) { filt.muscle = d.v; refilter(); }, fgear(d) { filt.gear = filt.gear === d.v ? '' : d.v; refilter(); },
+  allyours() { allYours = true; relist(); },
   moreex() { shown += 60; relist(); }, morew() { shownW += 30; render(); },
   async online() { const q = filt.q.trim(); net = { busy: true }; relist(); try { const list = (await cat.searchOnline(q)).filter(x => !cat.find(x.id) || cat.find(x.id).hidden); list.forEach(x => online.set(x.id, x)); net = { list }; } catch { net = { err: true }; } if (filt.q.trim() !== q) net = null; relist(); },
   async custom() {
     dlg.innerHTML = `<h2>Create an exercise</h2><label class="f"><span>Name</span><input id="cn" maxlength="80" value="${esc(filt.q)}"></label><label class="f"><span>Main muscle</span><select id="cm">${cat.MUSCLES.map(m => `<option value="${m}">${cap(m)}</option>`).join('')}</select></label><label class="f"><span>Equipment</span><select id="cg">${cat.GEAR.map(m => `<option value="${m}">${cap(m === 'body only' ? 'bodyweight' : m)}</option>`).join('')}</select></label><div class="stack"><button class="btn main" value="ok">Create exercise</button><button class="btn plain" value="">Cancel</button></div>`;
     dlg.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.value && !$('#cn').value.trim()) { $('#cn').focus(); return; } dlg.close(b.value); };
-    dlg.onclose = () => { if (dlg.returnValue !== 'ok') return; const id = 'my-' + uid(); state.custom[id] = { id, name: $('#cn').value.trim(), eq: $('#cg').value, mech: 'compound', force: '', cat: 'strength', prim: [$('#cm').value], sec: [], steps: [], img: 0, pics: [], video: '', credit: '' }; save(); filt = { q: '', muscle: '', gear: '' }; if (picker) { if (choose(id)) return; } render(); toast('Exercise created.'); };
+    dlg.onclose = () => { if (dlg.returnValue !== 'ok') return; const id = 'my-' + uid(); state.custom[id] = { id, name: $('#cn').value.trim(), eq: $('#cg').value, mech: 'compound', force: '', cat: 'strength', prim: [$('#cm').value], sec: [], steps: [], img: 0, pics: [], video: '', credit: '' }; save(); filt = { q: '', group: '', muscle: '', gear: '' }; if (picker) { if (choose(id)) return; } render(); toast('Exercise created.'); };
     dlg.returnValue = ''; dlg.showModal();
   },
   async delcustom(d) { if (state.active?.entries.some(e => e.exId === d.id)) return toast('It is in your current workout. Finish that first.'); if (await ask('Delete this exercise?', 'It is also removed from your routines. Logged sets stay.', [{ label: 'Delete exercise', value: 1, cls: 'red' }, { label: 'Keep it', value: null }])) { state.custom[d.id].hidden = true; state.routines.forEach(r => { r.items = r.items.filter(i => i.exId !== d.id); }); save(); go('#/exercises'); } },
@@ -602,7 +623,7 @@ const A = {
   accept() { sci.accept(); refreshActive(); render(); toast('New rules are in use.'); }, skiprules() { sci.skip(); render(); },
   async erase() { if (await ask('Erase everything?', 'Routines, workouts and settings are deleted from this device. This cannot be undone.', [{ label: 'Erase everything', value: 1, cls: 'red' }, { label: 'Keep my data', value: null }])) { try { localStorage.removeItem('nextset.v1'); } catch {} location.hash = ''; location.reload(); } },
 };
-function openPicker(muscle = '') { filt = { q: '', muscle, gear: '' }; shown = 40; net = null; scrolls['#/exercises'] = 0; go('#/exercises'); }
+function openPicker(muscle = '') { const group = groupOf(muscle); filt = { q: '', group, muscle: GROUPS[group]?.length > 1 ? muscle : '', gear: '' }; shown = 40; net = null; allYours = false; scrolls['#/exercises'] = 0; go('#/exercises'); }
 function refreshActive() { state.active?.entries.forEach(e => { if (!e.sets.some(s => s.done)) e.sug = suggestion({ ...e, sets: real(e.sets).length || 1 }); }); save(); }
 
 document.addEventListener('click', e => { timer.touch(); $('#toast').classList.remove('on'); const b = e.target.closest('[data-act]'); if (b && !b.disabled) A[b.dataset.act]?.(b.dataset, b); });
@@ -617,7 +638,6 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset, v = number(t.value);
-  if (d.filt) { filt[d.filt] = t.value; shown = 40; relist(); }
   if (d.item !== undefined) {
     const it = curRoutine().items[+d.item], lim = { sets: [1, 12], repMin: [1, 7200], repMax: [1, 7200], rest: [0, 900], step: [0.25, 100], warm: [0, 4] }[d.k];
     if (v !== null) { it[d.k] = Math.min(lim[1], Math.max(lim[0], d.k === 'step' ? v : Math.round(v))); if (d.k === 'repMin') it.repMax = Math.max(it.repMax, it.repMin); if (d.k === 'repMax') it.repMin = Math.min(it.repMin, it.repMax); save(); }
