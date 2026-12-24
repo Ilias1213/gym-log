@@ -240,6 +240,7 @@ function viewCoach() {
   `<h2 class="sec">How you progress</h2><ul class="rows">${QUIZ.map((q, i) => `<li><button class="row" data-act="q1" data-i="${i}"><strong>${esc(answer(q.key))}</strong><span>${q.q}</span></button></li>`).join('')}</ul><div class="stack gap">${btn('requiz', 'Answer all the questions again', 'wide')}</div>
   <h2 class="sec">Your gym</h2><p class="muted small">Smallest weight jump you can make, in kg.</p><div class="fs">${Object.keys(names).map(k => `<label class="f"><span>${names[k]}</span><input inputmode="decimal" data-stepk="${k}" value="${fmt(p.steps[k])}"></label>`).join('')}<label class="f"><span>Bar weight</span><input inputmode="decimal" data-bar value="${fmt(p.bar)}"></label></div>
   <h2 class="sec">During a workout</h2>${toggle('sound', 'Beep when rest ends')}${toggle('vibrate', 'Vibrate when rest ends')}${toggle('notify', 'Notify me in other apps', 'Android may delay this if the phone is locked')}${toggle('awake', 'Keep the screen on')}
+  <h2 class="sec">Look</h2>${toggle('dark', 'Dark theme')}
   <h2 class="sec">What the suggestions are based on</h2>${(r?.principles || L?.principles || []).map(x => `<details class="pc"><summary>${esc(x.title)}</summary><p>${esc(x.app)}</p>${/^https:\/\//.test(x.url || '') ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.source)}</a>` : ''}</details>`).join('')}<p class="muted small">Rules version ${r?.version ?? 1}. They only change when you accept an update.</p>
   <h2 class="sec">New studies</h2><p class="muted small">Latest reviews on lifting, from Europe PMC. Reading only: they do not change your numbers.</p><div id="feed">${feedHtml()}</div>
   <h2 class="sec">Your data</h2><p class="muted small">Saved only on this phone. Clearing browser data deletes it, so export a backup now and then.</p><div class="stack">${btn('export', 'Export a backup', 'wide')}<label class="btn wide">Import a backup<input type="file" id="imp" accept="application/json,.json" hidden></label>${btn('erase', 'Erase everything', 'plain wide')}</div>`;
@@ -249,6 +250,7 @@ const feedHtml = () => (!feed ? '<p class="muted">Loading</p>' : !feed.list.leng
 // ---------- routing ----------
 const TABS = [['#/', 'Train', 'train'], ['#/exercises', 'Exercises', 'list'], ['#/progress', 'Progress', 'chart'], ['#/coach', 'Coach', 'coach']];
 const go = h => { if (location.hash === h) render(); else location.hash = h; };
+const paint = () => { document.documentElement.classList.toggle('light', !state.prefs.dark); $('meta[name=theme-color]').content = state.prefs.dark ? '#161A20' : '#EEF1F4'; };
 let lastHash = null; const scrolls = {};
 function render() {
   const h = location.hash || '#/', [, page, raw] = h.split('/'); let arg = ''; try { arg = decodeURIComponent(raw || ''); } catch {}
@@ -256,7 +258,7 @@ function render() {
   if (!state.prefs.done && page !== 'quiz') { quizAt = 0; quizOne = false; location.replace('#/quiz'); return; }
   if (lastHash && lastHash !== h) scrolls[lastHash] = scrollY;
   const V = { '': viewTrain, quiz: viewQuiz, routine: viewRoutine, exercises: viewExercises, exercise: viewExercise, workout: viewWorkout, done: viewDone, progress: viewProgress, log: viewLog, coach: viewCoach };
-  app.className = 'v-' + (page || 'train');
+  paint(); app.className = 'v-' + (page || 'train');
   app.innerHTML = (problem ? `<p class="note bad">${esc(problem)}</p>` : '') + (V[page] || missing)(arg);
   app.querySelectorAll('[data-w]').forEach(e => { e.style.width = e.dataset.w + '%'; }); app.querySelectorAll('[data-l]').forEach(e => { e.style.left = e.dataset.l + '%'; });
   const same = lastHash === h; if (!same) scrollTo(0, ['exercises', 'workout'].includes(page) ? scrolls[h] || 0 : 0); lastHash = h;
@@ -370,7 +372,7 @@ document.addEventListener('change', async e => {
   if (d.log !== undefined) { const w = state.workouts.find(x => x.id === location.hash.split('/')[2]), s = w?.entries[+d.log].sets[+d.s]; if (s) { if (v !== null && (d.k === 'w' || v >= 1)) s[d.k] = d.k === 'w' ? Math.min(v, 2000) : Math.min(7200, Math.round(v)); t.value = fmt(s[d.k]); save(); toast('Corrected.'); } }
   if (d.stepk) { if (v) state.prefs.steps[d.stepk] = Math.min(50, Math.max(0.25, v)); t.value = fmt(state.prefs.steps[d.stepk]); save(); }
   if (d.bar !== undefined) { if (v !== null) state.prefs.bar = Math.min(50, v); t.value = fmt(state.prefs.bar); save(); }
-  if (d.pref) { let on = t.checked; if (d.pref === 'notify' && on) { const p = globalThis.Notification ? await Notification.requestPermission() : 'denied'; if (p !== 'granted') { on = t.checked = false; toast('Notifications are blocked. Allow them for this site in Chrome settings.'); } } state.prefs[d.pref] = on; save(); }
+  if (d.pref) { let on = t.checked; if (d.pref === 'notify' && on) { const p = globalThis.Notification ? await Notification.requestPermission() : 'denied'; if (p !== 'granted') { on = t.checked = false; toast('Notifications are blocked. Allow them for this site in Chrome settings.'); } } state.prefs[d.pref] = on; save(); paint(); }
   if (t.id === 'imp' && t.files[0]) { const f = t.files[0]; t.value = ''; try { const text = await f.text(); if (!await ask('Replace what is on this phone?', 'The backup replaces your routines, workouts and settings.' + (state.active ? ' Your workout in progress will be lost, so finish it first if you want to keep it.' : ''), [{ label: 'Import backup', value: 1, cls: 'main' }, { label: 'Cancel', value: null }])) return; importText(text); timer.stop(); go('#/'); toast('Backup imported.'); } catch (err) { toast(err.message); } }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { timer.resume(); timer.awake(location.hash === '#/workout' && !!state.active); tick(); } });

@@ -27,7 +27,7 @@ export function exercise(x) {
 function prefs(p) {
   p = obj(p); const d = structuredClone(DEFAULT_PREFS), s = obj(p.steps);
   for (const k in d.steps) d.steps[k] = num(s[k], 0.25, 50, d.steps[k]);
-  return { ...d, done: p.done === true, goal: pick(p.goal, ['size', 'strength', 'both'], d.goal), style: pick(p.style, ['double', 'linear', 'effort', 'topset'], d.style), effort: pick(p.effort, ['failure', 'last', 'near', 'easy'], d.effort), pace: pick(p.pace, ['careful', 'steady', 'fast'], d.pace), stall: pick(p.stall, ['reset', 'hold'], d.stall), priority: arr(p.priority, 20).map(m => str(m, 30)), bar: num(p.bar, 0, 50, 20), sound: p.sound !== false, vibrate: p.vibrate !== false, notify: p.notify === true, awake: p.awake !== false };
+  return { ...d, done: p.done === true, goal: pick(p.goal, ['size', 'strength', 'both'], d.goal), style: pick(p.style, ['double', 'linear', 'effort', 'topset'], d.style), effort: pick(p.effort, ['failure', 'last', 'near', 'easy'], d.effort), pace: pick(p.pace, ['careful', 'steady', 'fast'], d.pace), stall: pick(p.stall, ['reset', 'hold'], d.stall), priority: arr(p.priority, 20).map(m => str(m, 30)), bar: num(p.bar, 0, 50, 20), sound: p.sound !== false, vibrate: p.vibrate !== false, notify: p.notify === true, awake: p.awake !== false, dark: p.dark !== false };
 }
 export function sanitize(x) {
   x = obj(x); const s = fresh(); s.prefs = prefs(x.prefs);
