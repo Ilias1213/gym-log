@@ -16,8 +16,11 @@ const MON = { jan: 0, fev: 1, feb: 1, mar: 2, apr: 3, avr: 3, may: 4, mai: 4, ju
 /** Handles "22 Dec 2024, 18:30", "Dec 22, 2024, 6:30 PM" and "2024-12-22 18:30:00". Returns ms or null. */
 export function when(v) {
   const s = String(v || '').trim(); let m, y, mo, d, h = 12, mi = 0, se = 0;
-  if ((m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{1,2}):(\d{2})(?::(\d{2}))?)?/))) { y = +m[1]; mo = m[2] - 1; d = +m[3]; if (m[4]) { h = +m[4]; mi = +m[5]; se = +(m[6] || 0); } }
-  else {
+  if ((m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:,?[T ]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/))) { y = +m[1]; mo = m[2] - 1; d = +m[3]; if (m[4]) { h = +m[4]; mi = +m[5]; se = +(m[6] || 0); } }
+  else if ((m = s.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})(?:,?\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap])?)?/i))) { // 24/12/2026 10:00, or 12/24/2026 10:00 AM
+    const us = +m[2] > 12 || (m[6] && +m[1] <= 12); y = +m[3]; d = +m[us ? 2 : 1]; mo = m[us ? 1 : 2] - 1; if (mo > 11 || d > 31) return null;
+    if (m[4]) { h = +m[4] % (m[6] ? 12 : 24) + (/p/i.test(m[6] || '') ? 12 : 0); mi = +m[5]; }
+  } else {
     const t = s.normalize('NFD').replace(/[\u0300-\u036f.]/g, '').toLowerCase(), w = t.match(/[a-z]+/g)?.find(x => MON[x.slice(0, 4)] !== undefined || MON[x.slice(0, 3)] !== undefined), yr = t.match(/\b(20\d{2}|19\d{2})\b/), dd = t.match(/\b(\d{1,2})\b(?!:)/), tm = t.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(am|pm)?/);
     if (!w || !yr || !dd) return null; mo = MON[w.slice(0, 4)] ?? MON[w.slice(0, 3)]; y = +yr[1]; d = +dd[1]; if (tm) { h = +tm[1] % (tm[3] ? 12 : 24) + (tm[3] === 'pm' ? 12 : 0); mi = +tm[2]; }
   }

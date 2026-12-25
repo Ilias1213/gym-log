@@ -194,8 +194,29 @@ export function easySets({ item, ex, history, prefs, rules = DEFAULT_RULES }) {
   return { sets, kind: 'easy', reason: 'Easy week: lighter on purpose. Stop about 3 reps before failure.' };
 }
 
+// Warm-ups by how many there are: share of the first real set, and reps. Lighter and longer first, heavier and shorter last.
+const RAMP = { 1: [[0.7, 5]], 2: [[0.5, 8], [0.75, 4]], 3: [[0.4, 8], [0.6, 5], [0.8, 3]], 4: [[0.4, 8], [0.55, 5], [0.7, 3], [0.85, 2]] };
+/** One warm-up weight. `own` is the body weight that counts in the lift: added to it for pull-ups, helped by the machine when assisted. */
+function warmWeight(goal, share, step, floor, own, assisted) {
+  if (assisted) return clean(Math.max(goal, goal + Math.round(Math.max(0, own - goal) * (1 - share) / step) * step));
+  if (own) return clean(Math.max(0, goal - Math.round((own + goal) * (1 - share) / step) * step));
+  return clean(goal <= floor ? goal : Math.max(floor, goal - Math.round(goal * (1 - share) / step) * step, 0));
+}
+/**
+ * Whether an exercise gets its one warm-up set. Muscles that already worked today are warm, so there only heavy big lifts get one.
+ * seen = muscles trained earlier in this workout, own = body weight that counts in the lift (0 for most exercises).
+ */
+export function planWarm({ ex, unit, top, seen = new Set(), rir = 0, step, floor = 0, own = 0 }) {
+  const goal = top?.w, assisted = isAssisted(ex);
+  if (unit === 'sec' || !goal || !top.r || ex.cat === 'stretching' || ex.cat === 'cardio' || (isBodyweight(ex) && !own)) return 0;
+  const reps = top.r + rir, heavy = reps <= 7, warm = ex.prim.some(m => seen.has(m)); // 7 reps to failure is about 80% of your best single
+  if (warm && !(heavy && ex.mech !== 'isolation')) return 0;
+  const w = warmWeight(goal, RAMP[1][0][0], step, floor, own, assisted); // with little weight it can land on the real set: then skip it
+  return (assisted ? w > goal : own ? w < goal : w <= goal * 0.87) ? 1 : 0;
+}
+
 /** Targets for the sets still to do, adjusted to what was really lifted so far. */
-export function liveTargets(entry, step, prefs, floor = 0) {
+export function liveTargets(entry, step, prefs, floor = 0, own = 0) {
   const out = []; let from = null, i = -1; // i counts real sets only: warm-ups never affect them
   entry.sets.forEach(s => {
     if (s.warm) { out.push(null); return; }
@@ -223,9 +244,8 @@ export function liveTargets(entry, step, prefs, floor = 0) {
   return out.map(t => {
     if (t) return t;
     j++;
-    const share = count === 1 ? 0.6 : 0.4 + 0.4 * (j - 1) / (count - 1), r = entry.unit === 'sec' ? 20 : share < 0.55 ? 10 : share < 0.75 ? 6 : 3;
-    if (goal === null) return { w: null, r };
-    return { w: clean(goal <= floor ? goal : Math.max(floor, goal - Math.round(goal * (1 - share) / step) * step, 0)), r };
+    const [share, reps] = RAMP[Math.min(4, count)][Math.min(4, j) - 1], r = entry.unit === 'sec' ? 20 : reps;
+    return { w: goal === null ? null : warmWeight(goal, share, step, floor, own, entry.assisted), r };
   });
 }
 

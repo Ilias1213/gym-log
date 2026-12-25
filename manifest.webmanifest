@@ -3,6 +3,7 @@
   "description": "Gym log that suggests your next weight and reps.",
   "id": "./", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
   "background_color": "#161A20", "theme_color": "#161A20", "categories": ["fitness", "health"],
+  "share_target": { "action": "share", "method": "POST", "enctype": "multipart/form-data", "params": { "files": [{ "name": "file", "accept": ["text/csv", "text/comma-separated-values", "application/csv", "application/vnd.ms-excel", "text/plain", ".csv"] }] } },
   "icons": [
     { "src": "icons/192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

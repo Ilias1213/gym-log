@@ -15,3 +15,7 @@ test('sets go warm-ups first, then A and B round by round, resting after each ro
   while ((nx = ss.next(e, at)) && order.length < 20) { const { i, s } = nx; order.push(`${'xABy'[i]}${e[i].sets[s].warm ? 'w' : s}`); e[i].sets[s].done = true; at = i; rests.push(!ss.straightOn(e, i, s, ss.next(e, i))); }
   assert.equal(order.join(' '), 'Aw Bw A1 B1 A2 B2 A3 y0 x0'); assert.equal(rests.map(Number).join(''), '110101111'.slice(0, 9)); assert.equal(ss.restOf([E(3, true), E(2)], 0), 20); assert.equal(ss.next([], 0), null);
 });
+test('an optional warm-up is never waited for, your own is', () => {
+  const e = [E(2, false, 1)]; assert.equal(ss.next(e, 0).s, 0); e[0].sets[0].opt = true; assert.equal(ss.next(e, 0).s, 1);
+  e[0].sets[1].done = e[0].sets[2].done = true; assert.equal(ss.next(e, 0), null);
+});

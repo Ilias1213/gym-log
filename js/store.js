@@ -2,7 +2,7 @@
 import { DEFAULT_PREFS, MUSCLES } from './engine.js';
 import { AREAS } from './body.js';
 const KEY = 'nextset.v1';
-export const fresh = () => ({ v: 1, prefs: structuredClone(DEFAULT_PREFS), routines: [], custom: {}, workouts: [], active: null, lastRoutineId: null, rules: null, names: {}, backup: { at: 0, snooze: 0 }, checks: {}, body: [], light: 0 });
+export const fresh = () => ({ v: 2, prefs: structuredClone(DEFAULT_PREFS), routines: [], custom: {}, workouts: [], active: null, lastRoutineId: null, rules: null, names: {}, backup: { at: 0, snooze: 0 }, checks: {}, body: [], light: 0 });
 
 // Imported files are untrusted: every field is rebuilt, never copied blindly.
 const num = (x, a, b, d) => { const n = typeof x === 'number' ? x : NaN; return Number.isFinite(n) && n >= a && n <= b ? n : d; };
@@ -17,7 +17,7 @@ export const safeUrl = u => { try { const x = new URL(u); return x.protocol === 
 function item(x) {
   x = obj(x); const exId = id(x.exId); if (!exId) return null;
   const repMin = Math.round(num(x.repMin, 1, 7200, 6));
-  return { exId, sets: Math.round(num(x.sets, 1, 12, 3)), repMin, repMax: Math.max(repMin, Math.round(num(x.repMax, 1, 7200, 10))), rest: Math.round(num(x.rest, 0, 900, 120)), step: num(x.step, 0, 100, 0), warm: Math.round(num(x.warm, 0, 4, 0)), unit: pick(x.unit, ['reps', 'sec'], 'reps'), ...(x.link === true ? { link: true } : {}) };
+  return { exId, sets: Math.round(num(x.sets, 1, 12, 3)), repMin, repMax: Math.max(repMin, Math.round(num(x.repMax, 1, 7200, 10))), rest: Math.round(num(x.rest, 0, 900, 120)), step: num(x.step, 0, 100, 0), ...(typeof x.warm === 'number' ? { warm: Math.round(num(x.warm, 0, 4, 0)) } : {}), unit: pick(x.unit, ['reps', 'sec'], 'reps'), ...(x.link === true ? { link: true } : {}) };
 }
 const set = s => { s = obj(s); return { w: num(s.w, 0, 2000, 0), r: Math.round(num(s.r, 0, 7200, 0)), ...(typeof s.rir === 'number' ? { rir: num(s.rir, 0, 10, 0) } : {}), ...(s.warm === true ? { warm: true } : {}) }; };
 export function exercise(x) {
@@ -33,7 +33,8 @@ function prefs(p) {
 export function sanitize(x) {
   x = obj(x); const s = fresh(); s.prefs = prefs(x.prefs);
   for (const c of arr(Object.values(obj(x.custom)), 2000)) { const e = exercise(c); if (e) s.custom[e.id] = e; }
-  s.routines = arr(x.routines, 100).map(r => { r = obj(r); return { id: id(r.id) || uid(), name: str(r.name, 60, 'Routine') || 'Routine', items: arr(r.items, 60).map(item).filter(Boolean) }; });
+  s.routines = arr(x.routines, 100).map(r => { r = obj(r); return { id: id(r.id) || uid(), name: str(r.name, 60, 'Routine') || 'Routine', items: arr(r.items, 60).map(item).filter(Boolean).map(i => { if (x.v !== 2 && !i.warm) delete i.warm; return i; }) }; // before v2 a 0 only meant "not set"
+    });
   s.workouts = arr(x.workouts, 20000).map(w => {
     w = obj(w); const start = num(w.start, 1, 4e12, 0); if (!start) return null;
     const entries = arr(w.entries, 80).map(e => { const it = item(e); if (!it) return null; const sets = arr(e.sets, 40).map(set).filter(q => q.r > 0); return sets.some(q => !q.warm) ? { exId: it.exId, repMin: it.repMin, repMax: it.repMax, unit: it.unit, hurt: e.hurt === true, ...(e.link === true ? { link: true } : {}), ...(e.easy === true ? { easy: true } : {}), ...(e.light === true ? { light: true } : {}), note: str(e.note, 500), sets } : null; }).filter(Boolean);

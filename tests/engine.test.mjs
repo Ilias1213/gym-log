@@ -177,7 +177,7 @@ test('warm-ups never change real targets and climb towards them', () => {
   const plain = liveTargets({ ...base, sets: [real(), real()] }, 2.5, DEFAULT_PREFS, 20);
   const mixed = liveTargets({ ...base, sets: [{ ...warm(), w: 40, r: 10, done: true }, warm(), real(), real()] }, 2.5, DEFAULT_PREFS, 20);
   assert.deepEqual(mixed.slice(2), plain);
-  assert.deepEqual(mixed.slice(0, 2), [{ w: 40, r: 10 }, { w: 80, r: 3 }]);
+  assert.deepEqual(mixed.slice(0, 2), [{ w: 50, r: 8 }, { w: 75, r: 4 }]);
   assert.equal(liveTargets({ ...base, sug: { sets: [{ w: 22.5, r: 8 }] }, sets: [warm(), real()] }, 2.5, DEFAULT_PREFS, 20)[0].w, 20); // never below the bar
   assert.equal(liveTargets({ ...base, sug: { sets: [{ w: null, r: null }] }, sets: [warm(), real()] }, 2.5, DEFAULT_PREFS)[0].w, null);
   assert.ok(liveTargets({ ...base, sug: { sets: [{ w: 2, r: 8 }] }, sets: [warm(), warm(), warm(), real()] }, 2, DEFAULT_PREFS).every(t => t.w >= 0));

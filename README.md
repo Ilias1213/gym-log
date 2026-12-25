@@ -12,7 +12,8 @@ A gym log for your phone. Build routines, log each set, and see a suggested weig
 - Search puts your own exercises first, then what fits your equipment and focus muscles. Filter by tapping a body part. Typing mistakes are forgiven.
 - During a workout, each exercise is a simple table. Blue numbers are suggestions: tap the tick to accept them, or type what you did.
 - Rest timer with sound and vibration, plus the plates to load on each side of the bar.
-- Warm-up sets that are logged but never change your suggestions.
+- One optional warm-up set, shown in grey and planned from today's weight, and none for a muscle that already worked unless the lift is heavy. They are logged but never change your suggestions.
+- Bring in your history from Hevy, Strong or FitNotes. On Android, share the export straight to the app.
 - Finished exercises fold to one line, any exercise can be renamed, and the app reminds you to back up.
 - Seven questions decide how you progress. Change any answer in the Coach tab.
 - Body check: pick any part of the body that bothers you, or report a new pain during a workout. The app asks how it feels and never adds weight there unless you say it is fine.

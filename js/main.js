@@ -1,5 +1,5 @@
 import { state, load, save, problem, uid, exportText, importText, historyOf, unsaved } from './store.js';
-import { liveTargets, defaultsFor, stepFor, plates, weeklySets, weeklyDays, hits, countSets, e1rm, fmt, isAssisted, isBodyweight, usesBody, lifted, power, bodyAt, sinceEasy, easySets, TARGET_RIR } from './engine.js';
+import { liveTargets, planWarm, defaultsFor, stepFor, plates, weeklySets, weeklyDays, hits, countSets, e1rm, fmt, isAssisted, isBodyweight, usesBody, lifted, power, bodyAt, sinceEasy, easySets, TARGET_RIR } from './engine.js';
 import * as cat from './catalog.js';
 import * as sci from './science.js';
 import * as timer from './timer.js';
@@ -41,7 +41,7 @@ const look = id => cat.find(id) || online.get(id) || null;
 const keep = id => { if (Object.hasOwn(state.custom, id)) delete state.custom[id].hidden; const x = online.get(id); if (x && !cat.find(id)) { state.custom[id] = x; save(); } };
 const nameOf = id => (Object.hasOwn(state.names, id) ? state.names[id] : look(id)?.name) || 'Removed exercise';
 const real = sets => sets.filter(s => !s.warm);
-const setName = (e, k) => (e.sets[k].warm ? 'warm-up' : `${linked(e) ? 'round' : 'set'} ${real(e.sets.slice(0, k + 1)).length}`);
+const setName = (e, k) => (e.sets[k].warm ? (e.sets[k].opt ? 'optional warm-up' : 'warm-up') : `${linked(e) ? 'round' : 'set'} ${real(e.sets.slice(0, k + 1)).length}`);
 const linked = e => { const l = state.active?.entries || [], i = l.indexOf(e); return i >= 0 && ss.isLinked(l, i); };
 const GONE = { name: '', eq: 'other', prim: [], sec: [], cat: 'strength', force: '', mech: '' };
 const soreList = () => { const x = state.active?.extra || []; return AREAS.filter(a => state.prefs.sore.includes(a) || x.includes(a)); };
@@ -159,7 +159,7 @@ function viewTrain() {
 
 // ---------- routine editor ----------
 const routine = id => state.routines.find(r => r.id === id);
-const field = (label, i, k, v, w = '') => `<label class="f ${w}"><span>${label}</span><input inputmode="decimal" data-item="${i}" data-k="${k}" value="${v}" autocomplete="off"></label>`;
+const field = (label, i, k, v, w = '', ph = '') => `<label class="f ${w}"><span>${label}</span><input inputmode="decimal" data-item="${i}" data-k="${k}" value="${v}" placeholder="${ph}" autocomplete="off"></label>`;
 function viewRoutine(id) {
   const r = routine(id); if (!r) return missing();
   return top('Edit routine', '#/', ib('rmenu', 'more', 'Routine options', `data-id="${id}"`)) +
@@ -167,7 +167,7 @@ function viewRoutine(id) {
     ${r.items.length ? '' : '<p class="muted lead">No exercises yet. Add some and put them in the order you do them.</p>'}
     <ol class="edit">${r.items.map((it, i) => { const ex = look(it.exId) || GONE, s = it.unit === 'sec', g = ss.range(r.items, i), tied = g.b > g.a, L = tied ? LETTERS[i - g.a] : ''; return `<li class="${tied ? 'tie l' + L : ''} ${i > g.a ? 'more-tie' : ''}"><div class="eh"><a href="#/exercise/${encodeURIComponent(it.exId)}">${thumb(ex)}<span>${tied ? `<b class="lt">${L}</b> ` : ''}${esc(nameOf(it.exId))}</span></a>${ib('imove', 'up', 'Move up', `data-i="${i}" data-d="-1" ${i ? '' : 'disabled'}`)}${ib('imove', 'down', 'Move down', `data-i="${i}" data-d="1" ${i < r.items.length - 1 ? '' : 'disabled'}`)}${ib('idel', 'x', 'Remove', `data-i="${i}"`)}</div>
       <div class="fs">${field('Sets', i, 'sets', it.sets)}${field(s ? 'Seconds from' : 'Reps from', i, 'repMin', it.repMin)}${field('to', i, 'repMax', it.repMax)}${it.link && i < g.b ? '' : field(tied ? 'Rest after' : 'Rest (s)', i, 'rest', it.rest)}</div>
-      <details><summary>More</summary><div class="fs">${field('Smallest jump (kg)', i, 'step', fmt(stepFor(ex, it, state.prefs)), 'two')}${field('Warm-up sets', i, 'warm', it.warm || 0)}<button class="btn small" data-act="iunit" data-i="${i}">Count ${s ? 'reps' : 'seconds'} instead</button></div></details>${i < r.items.length - 1 ? `<button class="lnk" data-act="ilink" data-i="${i}" aria-pressed="${!!it.link}">${icon('link')}<span>${it.link ? 'Superset, no rest between. Tap to split' : 'Superset with the next one'}</span></button>` : ''}</li>`; }).join('')}</ol>
+      <details><summary>More</summary><div class="fs">${field('Smallest jump (kg)', i, 'step', fmt(stepFor(ex, it, state.prefs)), 'two')}${field('Warm-up sets', i, 'warm', it.warm ?? '', '', 'Auto')}<button class="btn small" data-act="iunit" data-i="${i}">Count ${s ? 'reps' : 'seconds'} instead</button></div></details>${i < r.items.length - 1 ? `<button class="lnk" data-act="ilink" data-i="${i}" aria-pressed="${!!it.link}">${icon('link')}<span>${it.link ? 'Superset, no rest between. Tap to split' : 'Superset with the next one'}</span></button>` : ''}</li>`; }).join('')}</ol>
     <div class="stack gap">${btn('add', 'Add exercises', r.items.length ? 'wide' : 'main wide', `data-id="${id}"`)}${r.items.length && !state.active ? btn('start', 'Start workout', 'main wide', `data-id="${id}"`) : ''}</div>${routineMap(r.items, id)}`;
 }
 const missing = () => top('Not found', '#/') + '<p class="muted lead">This page no longer exists.</p>';
@@ -265,20 +265,27 @@ function askCoach(about = '') {
 
 // ---------- workout ----------
 const blank = warm => ({ w: null, r: null, rir: null, done: false, ...(warm ? { warm: true } : {}) });
-function entryFrom(it) { const sug = suggestion(it); return { exId: it.exId, repMin: it.repMin, repMax: it.repMax, rest: it.rest, step: it.step || 0, unit: it.unit || 'reps', assisted: isAssisted(look(it.exId) || GONE), sug, sets: [...Array.from({ length: it.warm || 0 }, () => blank(true)), ...Array.from({ length: it.sets }, () => blank())], note: '', hurt: false, link: it.link === true }; }
+/** Warm-ups for an exercise that comes after `before` in this workout. */
+function warmFor(it, sug, before) {
+  const ex = look(it.exId) || GONE, seen = new Set(); for (const e of before) { const x = look(e.exId); if (x && x.cat !== 'stretching' && x.cat !== 'cardio') for (const m of x.mech === 'isolation' ? x.prim : [...x.prim, ...x.sec]) seen.add(m); }
+  return planWarm({ ex, unit: it.unit, top: sug.sets[0], seen, rir: TARGET_RIR[state.prefs.effort] || 0, step: stepFor(ex, it, state.prefs), floor: ex.eq === 'barbell' ? state.prefs.bar : 0, own: ownIn(ex) });
+}
+const ownIn = ex => (withBody(ex) ? bodyNow() || 75 : 0);
+const entriesFrom = (items, before = []) => items.reduce((l, it) => [...l, entryFrom(it, [...before, ...l])], []);
+function entryFrom(it, before = []) { const sug = suggestion(it), warm = it.warm ?? warmFor(it, sug, before); return { ...(it.warm === undefined ? { auto: warm } : {}), exId: it.exId, repMin: it.repMin, repMax: it.repMax, rest: it.rest, step: it.step || 0, unit: it.unit || 'reps', assisted: isAssisted(look(it.exId) || GONE), sug, sets: [...Array.from({ length: warm }, () => ({ ...blank(true), ...(it.warm === undefined ? { opt: true } : {}) })), ...Array.from({ length: it.sets }, () => blank())], note: '', hurt: false, link: it.link === true }; }
 function begin(r) {
   state.active = { routineId: r?.id || null, name: r?.name || 'Workout', start: Date.now(), entries: [], rest: null, feel: {}, extra: [], light: state.light > Date.now() };
-  state.active.entries = (r?.items || []).map(it => entryFrom(state.active.light && it.sets > 1 ? { ...it, sets: it.sets - 1 } : it));
+  state.active.entries = entriesFrom((r?.items || []).map(it => (state.active.light && it.sets > 1 ? { ...it, sets: it.sets - 1 } : it)));
   save(); navigator.storage?.persist?.(); go('#/workout');
 }
 const estep = e => stepFor(look(e.exId) || GONE, e, state.prefs);
-const targets = e => liveTargets(e, estep(e), state.prefs, look(e.exId)?.eq === 'barbell' ? state.prefs.bar : 0);
+const targets = e => liveTargets(e, estep(e), state.prefs, look(e.exId)?.eq === 'barbell' ? state.prefs.bar : 0, ownIn(look(e.exId) || GONE));
 const nextSet = from => ss.next(state.active.entries, from);
 const ghostR = (e, t) => (t.r === null ? `${e.repMin}-${e.repMax}` : t.r);
 const PLATE = { 25: 'p25', 20: 'p20', 15: 'p15', 10: 'p10', 5: 'p5', 2.5: 'p2', 1.25: 'p1' };
 function plateRow(e, i) {
   const ex = look(e.exId); if (ex?.eq !== 'barbell') return '';
-  const s = e.sets.findIndex(x => !x.done); if (s < 0) return '';
+  const s = e.sets.findIndex(x => !x.done && !x.opt); if (s < 0) return '';
   const w = e.sets[s].w ?? targets(e)[s].w; if (!w) return '';
   const p = plates(w, state.prefs.bar); if (!p) return `<p class="plates" data-pl="${i}"><span>${w < state.prefs.bar ? `Lighter than your ${fmt(state.prefs.bar)} kg bar` : `${fmt(w)} kg does not match standard plates`}</span></p>`;
   return `<p class="plates" data-pl="${i}"><i class="bar"></i>${p.map(x => `<i class="${PLATE[x]}"></i>`).join('')}<span>${p.length ? `Each side: ${p.map(fmt).join(' + ')}` : 'Empty bar'}</span></p>`;
@@ -290,7 +297,7 @@ const unitOf = ex => (isAssisted(ex) ? 'help kg' : isBodyweight(ex) ? 'added kg'
 function setRow(e, i, k, { t, last, rir, cur, letter }) {
   const s = e.sets[k], ex = look(e.exId) || GONE, w = real(e.sets.slice(0, k + 1)).length, old = !s.warm && last?.sets[w - 1], sec = e.unit === 'sec';
   const inp = (key, v, ph, label) => `<input class="sq" inputmode="${key === 'w' ? 'decimal' : 'numeric'}" data-e="${i}" data-s="${k}" data-k="${key}" value="${v === null || v === undefined ? '' : fmt(v)}" placeholder="${ph ?? ''}" enterkeyhint="${key === 'w' || (key === 'r' && rir) ? 'next' : 'done'}" autocomplete="off" maxlength="6" aria-label="${esc(nameOf(e.exId))}, ${setName(e, k)}, ${label}">`;
-  return `<div class="set ${s.done ? 'ok' : ''} ${s.done && popped === `${i}.${k}` ? 'pop' : ''} ${cur ? 'cur' : ''} ${letter ? 'ss' + letter : ''}"><button class="no ${s.warm ? 'warm' : ''}" data-act="smenu" data-e="${i}" data-s="${k}" aria-label="Options for ${esc(nameOf(e.exId))}, ${setName(e, k)}">${letter ? `<b class="lt">${letter}</b>` : s.warm ? 'W' : w}</button><span class="was">${old ? setText(old, last.unit).replace(/ reps?$/, '') : '-'}</span>${inp('w', s.w, t[k].w === null ? 'kg' : fmt(t[k].w), isAssisted(ex) ? 'help in kg' : 'weight in kg')}${inp('r', s.r, ghostR(e, t[k]), sec ? 'seconds' : 'reps')}${rir ? (s.warm || sec ? '<span></span>' : inp('rir', s.rir, aimRir(), 'reps left in the tank')) : ''}<button class="tick" data-act="tick" data-e="${i}" data-s="${k}" aria-pressed="${s.done}" aria-label="${esc(nameOf(e.exId))}, ${setName(e, k)} done"><i>${icon('check')}</i></button></div>`;
+  return `<div class="set ${s.done ? 'ok' : ''} ${s.done && popped === `${i}.${k}` ? 'pop' : ''} ${cur ? 'cur' : ''} ${letter ? 'ss' + letter : ''} ${s.opt ? 'maybe' : ''}"><button class="no ${s.warm ? 'warm' : ''}" data-act="smenu" data-e="${i}" data-s="${k}" aria-label="Options for ${esc(nameOf(e.exId))}, ${setName(e, k)}">${letter ? `<b class="lt">${letter}</b>` : s.warm ? 'W' : w}</button><span class="was">${old ? setText(old, last.unit).replace(/ reps?$/, '') : s.opt ? 'Optional' : '-'}</span>${inp('w', s.w, t[k].w === null ? 'kg' : fmt(t[k].w), isAssisted(ex) ? 'help in kg' : 'weight in kg')}${inp('r', s.r, ghostR(e, t[k]), sec ? 'seconds' : 'reps')}${rir ? (s.warm || sec ? '<span></span>' : inp('rir', s.rir, aimRir(), 'reps left in the tank')) : ''}<button class="tick" data-act="tick" data-e="${i}" data-s="${k}" aria-pressed="${s.done}" aria-label="${esc(nameOf(e.exId))}, ${setName(e, k)} done"><i>${icon('check')}</i></button></div>`;
 }
 /** One exercise, or one superset shown round by round. g = indexes of its exercises. */
 function block(g) {
@@ -322,7 +329,7 @@ function viewWorkout() {
     <div id="feel">${checkIn()}</div>${ss.groups(a.entries).map(block).join('') || '<p class="muted lead">Add your first exercise to start logging.</p>'}<div class="stack gap">${btn('addactive', `${icon('plus')} Add exercise`, 'main wide')}${btn('discard', 'Discard workout', 'plain wide danger')}</div>`;
 }
 // Make exercise i the current one without the page jumping under your thumb.
-function focusOn(i, sel) { const old = curCard(), y = $(sel)?.getBoundingClientRect().top; state.active.at = i; return () => { for (const k of new Set([old, i, curCard()].filter(k => k >= 0).map(k => ss.range(state.active.entries, k).a))) redraw(k); const z = $(sel)?.getBoundingClientRect().top; if (y !== undefined && z !== undefined) scrollBy({ top: z - y, behavior: 'instant' }); }; }
+function focusOn(i, sel) { const old = curCard(), y = $(sel)?.getBoundingClientRect().top; state.active.at = i; return (to = sel) => { for (const k of new Set([old, i, curCard()].filter(k => k >= 0).map(k => ss.range(state.active.entries, k).a))) redraw(k); const z = $(to)?.getBoundingClientRect().top; if (y !== undefined && z !== undefined) scrollBy({ top: z - y, behavior: 'instant' }); }; }
 const redraw = i => { const l = state.active.entries, { a, b } = ss.range(l, i), c = $('#c' + a); if (c) c.outerHTML = block(Array.from({ length: b - a + 1 }, (_, n) => a + n)); };
 function ghosts(i) { // refresh suggestions without touching what you're typing
   const e = state.active.entries[i], t = targets(e);
@@ -351,10 +358,11 @@ function finish() {
     return top(real(e.sets), withBody(ex) ? bodyNow() : null) > Math.max(...h.map(x => top(x.sets, x.kg))) * (withBody(ex) ? 1.01 : 1) + 0.01;
   }).map(e => e.exId);
   const w = { id: uid(), routineId: a.routineId, name: a.name, start: a.start, end: Date.now(), entries };
-  const r = routine(a.routineId), shape = x => x.map(e => [e.exId, Array.isArray(e.sets) ? real(e.sets).length : e.sets, Array.isArray(e.sets) ? e.sets.filter(s => s.warm).length : e.warm || 0, !!e.link].join(':')).join();
+  const r = routine(a.routineId), warmOf = e => { const k = e.sets.filter(s => s.warm).length + (e.skipped || 0); return k === e.auto ? undefined : k; }; // undefined: planned by the app and left that way
+  const shape = x => x.map(e => [e.exId, Array.isArray(e.sets) ? real(e.sets).length : e.sets, (Array.isArray(e.sets) ? warmOf(e) : e.warm) ?? 'auto', !!e.link].join(':')).join();
   const changed = !r || (!a.light && shape(r.items) !== shape(a.entries)); // an easy week never rewrites the routine
   timer.stop(); timer.awake(false); state.workouts.push(w); if (r) state.lastRoutineId = r.id;
-  const items = a.entries.map(e => ({ exId: e.exId, sets: real(e.sets).length || 1, warm: e.sets.filter(s => s.warm).length, repMin: e.repMin, repMax: e.repMax, rest: e.rest, step: e.step, unit: e.unit, link: e.link === true }));
+  const items = a.entries.map(e => ({ exId: e.exId, sets: real(e.sets).length || 1, ...(warmOf(e) === undefined ? {} : { warm: warmOf(e) }), repMin: e.repMin, repMax: e.repMax, rest: e.rest, step: e.step, unit: e.unit, link: e.link === true }));
   const extra = a.extra || []; state.active = null; const ok = save(); summary = { w, extra, prs, items: changed ? items : null, rid: r?.id || null }; go('#/done'); if (!ok) toast(problem);
 }
 let summary = null;
@@ -394,7 +402,14 @@ function viewLog(id) {
 }
 
 // ---------- bring in another app's workouts ----------
-let inc = null;
+let inc = null, incErr = '';
+async function openExport(read) { inc = null; incErr = ''; try { startImport(await read()); } catch (err) { inc = null; incErr = err.message; } }
+/** A file sent from another app's Share menu: the service worker left it here. It is only read, you still confirm on the next screen. */
+async function takeShared() {
+  if (location.hash !== '#/shared') return;
+  await openExport(async () => { const c = await caches.open('nextset-share'), r = await c.match('file'); await c.delete('file'); if (!r) throw new Error('No file arrived. Share it to Next Set again.'); return r.text(); });
+  history.replaceState(null, '', '#/import');
+}
 function startImport(text, lbs) {
   const x = readExport(text, lbs), names = new Map(), list = cat.everything();
   for (const w of x.workouts) for (const e of w.entries) names.set(e.name, (names.get(e.name) || 0) + 1);
@@ -402,8 +417,11 @@ function startImport(text, lbs) {
   inc = { ...x, text, lbs, routines: inc?.routines ?? true, names: [...names].sort((a, b) => b[1] - a[1]).map(([name, count]) => old.get(name) || { name, count, ...match(name, list) }) };
   const has = new Set(state.workouts.map(w => Math.round(w.start / 6e4))); inc.fresh = inc.workouts.filter(w => !has.has(Math.round(w.start / 6e4)));
 }
+const HOWTO = 'In Hevy, open Profile, Settings, Export &amp; Import Data, Export Data, then Export Workouts. In the share menu, choose Next Set. There is no need to save the file first.';
+const pickCsv = (label, cls = '') => `<label class="btn wide ${cls}">${label}<input type="file" id="csv" accept="${CSV}" hidden></label>`;
+const CSV = '.csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,application/octet-stream,text/plain';
 function viewImport() {
-  if (!inc) return top('Bring in workouts', '#/coach') + '<p class="muted lead">Choose the file again from the Coach tab.</p>';
+  if (!inc) return top('Bring in workouts', '#/coach') + `<p class="lead">${esc(incErr || 'Choose the file again from the Coach tab.')}</p><p class="muted">${HOWTO}</p><div class="stack gap">${pickCsv('Choose a file', 'main')}</div>`;
   const n1 = inc.fresh.length, w = inc.workouts, check = inc.names.filter(x => !x.sure).length;
   const row = (x, i) => { const ex = x.id && look(x.id); return `<li><div class="im"><strong>${esc(x.name)}</strong><span>${ex ? `${thumb(ex)}<span>${esc(nameOf(x.id))}</span>` : '<span>Kept as your own exercise</span>'}</span></div>${btn('impick', 'Change', 'soft small', `data-i="${i}"`)}</li>`; };
   const all = inc.names.map(row), need = all.filter((_, i) => !inc.names[i].sure), sure = all.filter((_, i) => inc.names[i].sure);
@@ -438,7 +456,7 @@ function viewCoach() {
   const p = state.prefs, r = state.rules, L = sci.latest, names = { barbell: 'Barbell', dumbbell: 'Dumbbell', cable: 'Cable', machine: 'Machine', other: 'Other' };
   return top('Coach') + `<div class="stack ask-c">${btn('coach', 'Ask my coach', 'main wide')}</div>` + (sci.pending() ? `<section class="hero"><p>Rules version ${L.version}, ${esc(L.updated)}</p><h2>New training rules to check</h2><ul class="plain">${(L.changes || []).map(c => `<li>${esc(c)}</li>`).join('')}</ul><div class="stack">${btn('accept', 'Use the new rules', 'main wide')}${btn('skiprules', 'Keep my current rules', 'plain wide')}</div></section>` : '') +
   `<h2 class="sec">How you progress</h2><ul class="rows">${QUIZ.map((q, i) => `<li><button class="row" data-act="q1" data-i="${i}"><strong>${esc(answer(q.key))}</strong><span>${q.q}</span></button></li>`).join('')}</ul><div class="stack gap">${btn('requiz', 'Answer all the questions again', 'plain wide')}</div>
-  <h2 class="sec">Settings</h2>${fold('Your gym', `<p class="muted small">Smallest weight jump you can make, in kg.</p><div class="fs">${Object.keys(names).map(k => `<label class="f"><span>${names[k]}</span><input inputmode="decimal" data-stepk="${k}" value="${fmt(p.steps[k])}"></label>`).join('')}<label class="f"><span>Bar weight</span><input inputmode="decimal" data-bar value="${fmt(p.bar)}"></label></div>`)}${fold('Rest alerts and screen', `${toggle('sound', 'Beep when rest ends')}${toggle('vibrate', 'Vibrate when rest ends')}${toggle('notify', 'Notify me in other apps', 'Android may delay this if the phone is locked')}${toggle('awake', 'Keep the screen on')}${toggle('dark', 'Dark theme')}`)}${fold('Why these suggestions', `${((L && L.version === (r?.version ?? 1) ? L.principles : r?.principles) || L?.principles || []).map(x => `<details class="pc"><summary>${esc(x.title)}</summary><p>${esc(x.app)}</p>${/^https:\/\//.test(x.url || '') ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.source)}</a>` : ''}</details>`).join('')}<p class="muted small">Rules version ${r?.version ?? 1}. They only change when you accept an update.</p>`)}${fold('New studies', `<p class="muted small">Latest reviews on lifting, from Europe PMC. Reading only: they do not change your numbers.</p><div id="feed">${feedHtml()}</div>`)}${fold('Backup and data', `<p class="muted small">Saved only on this device. Clearing browser data deletes it, so back it up now and then. ${state.backup.at ? `Last backup: ${ago(state.backup.at)}.` : 'No backup yet.'}</p><div class="stack">${btn('backup', 'Back up now', 'wide')}<label class="btn wide">Bring in workouts from Hevy, Strong or FitNotes<input type="file" id="csv" accept=".csv,text/csv,text/comma-separated-values,application/csv,application/vnd.ms-excel,text/plain" hidden></label><label class="btn wide">Import a backup<input type="file" id="imp" accept="application/json,.json,text/plain,.txt" hidden></label>${btn('erase', 'Erase everything', 'plain wide')}</div>`)}<p class="credits">Drawings and <a href="https://repdb.co" target="_blank" rel="noopener noreferrer">exercise data by RepDB (repdb.co)</a>. More exercises: Free Exercise DB (public domain), exercises-dataset (MIT), wger (CC BY-SA) and <a href="https://movekit.com" target="_blank" rel="noopener noreferrer">MoveKit</a> nicknames (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>). Body map: react-native-body-highlighter (MIT).</p>`;
+  <h2 class="sec">Settings</h2>${fold('Your gym', `<p class="muted small">Smallest weight jump you can make, in kg.</p><div class="fs">${Object.keys(names).map(k => `<label class="f"><span>${names[k]}</span><input inputmode="decimal" data-stepk="${k}" value="${fmt(p.steps[k])}"></label>`).join('')}<label class="f"><span>Bar weight</span><input inputmode="decimal" data-bar value="${fmt(p.bar)}"></label></div>`)}${fold('Rest alerts and screen', `${toggle('sound', 'Beep when rest ends')}${toggle('vibrate', 'Vibrate when rest ends')}${toggle('notify', 'Notify me in other apps', 'Android may delay this if the phone is locked')}${toggle('awake', 'Keep the screen on')}${toggle('dark', 'Dark theme')}`)}${fold('Why these suggestions', `${((L && L.version === (r?.version ?? 1) ? L.principles : r?.principles) || L?.principles || []).map(x => `<details class="pc"><summary>${esc(x.title)}</summary><p>${esc(x.app)}</p>${/^https:\/\//.test(x.url || '') ? `<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.source)}</a>` : ''}</details>`).join('')}<p class="muted small">Rules version ${r?.version ?? 1}. They only change when you accept an update.</p>`)}${fold('New studies', `<p class="muted small">Latest reviews on lifting, from Europe PMC. Reading only: they do not change your numbers.</p><div id="feed">${feedHtml()}</div>`)}${fold('Backup and data', `<p class="muted small">Saved only on this device. Clearing browser data deletes it, so back it up now and then. ${state.backup.at ? `Last backup: ${ago(state.backup.at)}.` : 'No backup yet.'}</p><div class="stack">${btn('backup', 'Back up now', 'wide')}${btn('bring', 'Bring in workouts from Hevy, Strong or FitNotes', 'wide')}<label class="btn wide">Import a backup<input type="file" id="imp" accept="application/json,.json,text/plain,.txt" hidden></label>${btn('erase', 'Erase everything', 'plain wide')}</div>`)}<p class="credits">Drawings and <a href="https://repdb.co" target="_blank" rel="noopener noreferrer">exercise data by RepDB (repdb.co)</a>. More exercises: Free Exercise DB (public domain), exercises-dataset (MIT), wger (CC BY-SA) and <a href="https://movekit.com" target="_blank" rel="noopener noreferrer">MoveKit</a> nicknames (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>). Body map: react-native-body-highlighter (MIT).</p>`;
 }
 const feedHtml = () => (!feed ? '<p class="muted">Loading</p>' : !feed.list.length ? `<p class="muted">${feed.failed ? 'Could not load studies. Check your connection.' : 'Nothing new.'}</p>` : `<ul class="rows">${feed.list.map(s => `<li><a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer"><strong>${esc(s.title)}</strong><span>${esc(s.journal)}, ${esc(s.date)}</span></a></li>`).join('')}</ul>`);
 
@@ -484,7 +502,7 @@ const relist = () => { const l = $('#list'); if (l) l.innerHTML = exList(); };
 const curRoutine = () => routine(decodeURIComponent(location.hash.split('/')[2] || ''));
 function choose(id) {
   if (picker.type === 'map') { keep(id); Object.assign(inc.names[picker.i], { id, sure: true }); picker = null; history.go(location.hash.startsWith('#/exercise/') ? -2 : -1); return true; }
-  if (picker.type === 'swap') { keep(id); const a = state.active, old = a.entries[picker.i], ex = look(id); a.entries[picker.i] = entryFrom({ exId: id, ...defaultsFor(ex, state.prefs, sci.rules()), sets: real(old.sets).length || 1, warm: old.sets.filter(s => s.warm).length }); a.entries[picker.i].link = old.link; picker = null; save(); history.go(location.hash.startsWith('#/exercise/') ? -2 : -1); return true; }
+  if (picker.type === 'swap') { keep(id); const a = state.active, old = a.entries[picker.i], ex = look(id); a.entries[picker.i] = entryFrom({ exId: id, ...defaultsFor(ex, state.prefs, sci.rules()), sets: real(old.sets).length || 1 }, a.entries.slice(0, picker.i)); a.entries[picker.i].link = old.link; picker = null; save(); history.go(location.hash.startsWith('#/exercise/') ? -2 : -1); return true; }
   const c = picker.chosen, i = c.indexOf(id); if (i < 0) c.push(id); else c.splice(i, 1);
 }
 const A = {
@@ -500,6 +518,7 @@ const A = {
     if (v === 'up') { state.routines.splice(i - 1, 0, state.routines.splice(i, 1)[0]); save(); toast('Moved earlier.'); }
     if (v === 'del' && await ask('Delete this routine?', 'Your past workouts stay in Progress.', [{ label: 'Delete routine', value: 1, cls: 'red' }, { label: 'Keep it', value: null }])) { state.routines.splice(i, 1); save(); go('#/'); }
   },
+  bring() { inc = null; incErr = 'Your past workouts, so suggestions start from your real numbers.'; go('#/import'); },
   impick(d) { const x = inc.names[+d.i]; picker = { type: 'map', i: +d.i, chosen: [], back: '#/import' }; openPicker(); filt.q = x.name.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim(); if (!cat.smart(filt).list.length) filt.q = filt.q.split(' ').slice(0, 2).join(' '); },
   imunit(d) { startImport(inc.text, !!d.v); render(); }, imgo() { doImport(); },
   imove(d) { ss.move(curRoutine().items, +d.i, +d.d); save(); render(); },
@@ -511,7 +530,7 @@ const A = {
   pick(d) { if (choose(d.id)) return; relist(); $('.pickd')?.remove(); app.insertAdjacentHTML('beforeend', dock()); }, pickback(d) { if (!choose(d.id)) history.back(); },
   pickdone() {
     const p = picker, items = p.chosen.map(id => { keep(id); return { exId: id, step: 0, ...defaultsFor(look(id), state.prefs, sci.rules()) }; }); picker = null;
-    if (p.type === 'routine') routine(p.id)?.items.push(...items); else state.active?.entries.push(...items.map(entryFrom)); save(); history.back();
+    if (p.type === 'routine') routine(p.id)?.items.push(...items); else state.active?.entries.push(...entriesFrom(items, state.active.entries)); save(); history.back();
   },
   fgroup(d) { filt.group = filt.group === d.v ? '' : d.v; filt.muscle = ''; refilter(); }, fmus(d) { filt.muscle = d.v; refilter(); }, fgear(d) { filt.gear = filt.gear === d.v ? '' : d.v; refilter(); },
   allyours() { allYours = true; relist(); },
@@ -526,14 +545,16 @@ const A = {
   async delcustom(d) { if (state.active?.entries.some(e => e.exId === d.id)) return toast('It is in your current workout. Finish that first.'); if (await ask('Delete this exercise?', 'It is also removed from your routines. Logged sets stay.', [{ label: 'Delete exercise', value: 1, cls: 'red' }, { label: 'Keep it', value: null }])) { state.custom[d.id].hidden = true; state.routines.forEach(r => { r.items = r.items.filter(i => i.exId !== d.id); }); save(); go('#/exercises'); } },
   flip(d, el) { el.querySelectorAll('img').forEach(i => el.children.length > 1 && i.classList.toggle('on')); }, goback() { history.length > 1 ? history.back() : go('#/exercises'); },
   tick(d) {
-    const i = +d.e, k = +d.s, a = state.active, e = a.entries[i], s = e.sets[k], at = key => $(`[data-e="${i}"][data-s="${k}"][data-k="${key}"]`);
+    const i = +d.e, a = state.active, e = a.entries[i], s = e.sets[+d.s]; let k = +d.s; const at = key => $(`[data-e="${i}"][data-s="${k}"][data-k="${key}"]`);
     const show = focusOn(i, `.tick[data-e="${i}"][data-s="${k}"]`);
     if (s.done) { s.done = false; save(); show(); tick(); return; }
     const t = targets(e)[k], w = s.w ?? t.w, r = s.r ?? t.r;
     if (w === null) { toast('Type the weight first.'); at('w').focus(); return; }
     if (!r) { toast(e.unit === 'sec' ? 'Type the seconds first.' : 'Type the reps first.'); at('r').focus(); return; }
-    Object.assign(s, { w, r, done: true }); popped = `${i}.${k}`; if (state.prefs.style === 'effort' && s.rir === null && !s.warm) s.rir = aimRir();
-    document.activeElement?.blur?.(); const nx = nextSet(i), g = ss.range(a.entries, i); for (let q = g.a; q <= g.b; q++) a.entries[q].open = false; show();
+    const past = s.warm ? 0 : e.sets.slice(0, k).filter(x => x.warm && !x.done).length;
+    if (past) { e.sets = e.sets.filter((x, q) => q > k || !x.warm || x.done); e.skipped = (e.skipped || 0) + past; k -= past; } // you started for real: warm-ups left open were skipped
+    Object.assign(s, { w, r, done: true }); delete s.opt; popped = `${i}.${k}`; if (state.prefs.style === 'effort' && s.rir === null && !s.warm) s.rir = aimRir();
+    document.activeElement?.blur?.(); const nx = nextSet(i), g = ss.range(a.entries, i); for (let q = g.a; q <= g.b; q++) a.entries[q].open = false; show(`.tick[data-e="${i}"][data-s="${k}"]`);
     if (nx && (nx.i < g.a || nx.i > g.b)) $('#c' + ss.range(a.entries, nx.i).a)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     // In a superset you go straight to the partner; the rest comes after the round.
     if (!nx || ss.straightOn(a.entries, i, k, nx)) timer.stop();
@@ -541,11 +562,11 @@ const A = {
     save(); tick();
   },
   open(d) { state.active.entries[+d.i].open = true; save(); redraw(+d.i); }, shut(d) { state.active.entries[+d.i].open = false; save(); redraw(+d.i); },
-  addwarm(d) { const l = state.active.entries, { a, b } = ss.range(l, +d.i); if (l.slice(a, b + 1).some(e => e.sets.filter(x => x.warm).length >= 4)) return toast('Four warm-up sets is the most.'); const show = focusOn(+d.i, `.xh[data-x="${a}"]`); for (const e of l.slice(a, b + 1)) { const k = e.sets.findIndex(x => !x.warm); e.sets.splice(k < 0 ? e.sets.length : k, 0, blank(true)); } save(); show(); tick(); },
+  addwarm(d) { const l = state.active.entries, { a, b } = ss.range(l, +d.i); if (l.slice(a, b + 1).some(e => e.sets.filter(x => x.warm).length >= 4)) return toast('Four warm-up sets is the most.'); const show = focusOn(+d.i, `.xh[data-x="${a}"]`); for (const e of l.slice(a, b + 1)) { for (const x of e.sets) delete x.opt; const k = e.sets.findIndex(x => !x.warm); e.sets.splice(k < 0 ? e.sets.length : k, 0, blank(true)); } save(); show(); tick(); },
   async smenu(d) {
     const e = state.active.entries[+d.e], k = +d.s, s = e.sets[k], only = !s.warm && real(e.sets).length < 2;
     const v = await ask(cap(setName(e, k)), only ? 'This is your only real set, so it has to stay.' : 'Warm-ups are saved but never change your suggestions.', [...(only ? [] : [{ label: s.warm ? 'Make it a normal set' : 'Make it a warm-up', value: 'warm' }, { label: s.done ? 'Remove this set and what you logged' : 'Remove this set', value: 'del', cls: 'red' }]), { label: 'Close', value: null, cls: 'plain' }]);
-    if (v === 'warm') { if (s.warm) delete s.warm; else { s.warm = true; s.rir = null; } } else if (v === 'del') e.sets.splice(k, 1); else return;
+    if (v === 'warm') { if (s.warm) { delete s.warm; delete s.opt; } else { s.warm = true; s.rir = null; } } else if (v === 'del') e.sets.splice(k, 1); else return;
     save(); redraw(+d.e); tick();
   },
   rename(d) {
@@ -640,16 +661,17 @@ document.addEventListener('change', async e => {
   const t = e.target, d = t.dataset, v = number(t.value);
   if (d.item !== undefined) {
     const it = curRoutine().items[+d.item], lim = { sets: [1, 12], repMin: [1, 7200], repMax: [1, 7200], rest: [0, 900], step: [0.25, 100], warm: [0, 4] }[d.k];
+    if (d.k === 'warm' && v === null) { delete it.warm; save(); }
     if (v !== null) { it[d.k] = Math.min(lim[1], Math.max(lim[0], d.k === 'step' ? v : Math.round(v))); if (d.k === 'repMin') it.repMax = Math.max(it.repMax, it.repMin); if (d.k === 'repMax') it.repMin = Math.min(it.repMin, it.repMax); save(); }
     const mp = $('#rmap'); if (mp) mp.outerHTML = routineMap(curRoutine().items, curRoutine().id);
-    const li = t.closest('li'); li.querySelectorAll('[data-k]').forEach(x => { if (x.dataset.k !== 'step') x.value = it[x.dataset.k] || 0; else if (x === t) x.value = fmt(it.step || stepFor(look(it.exId) || GONE, it, state.prefs)); });
+    const li = t.closest('li'); li.querySelectorAll('[data-k]').forEach(x => { if (x.dataset.k === 'warm') x.value = it.warm ?? ''; else if (x.dataset.k !== 'step') x.value = it[x.dataset.k] || 0; else if (x === t) x.value = fmt(it.step || stepFor(look(it.exId) || GONE, it, state.prefs)); });
   }
   if (d.log !== undefined) { const w = state.workouts.find(x => x.id === location.hash.split('/')[2]), s = w?.entries[+d.log].sets[+d.s]; if (s) { if (v !== null && (d.k === 'w' || v >= 1)) s[d.k] = d.k === 'w' ? Math.min(v, 2000) : Math.min(7200, Math.round(v)); t.value = fmt(s[d.k]); save(); toast('Corrected.'); } }
   if (d.stepk) { if (v) state.prefs.steps[d.stepk] = Math.min(50, Math.max(0.25, v)); t.value = fmt(state.prefs.steps[d.stepk]); save(); }
   if (d.bar !== undefined) { if (v !== null) state.prefs.bar = Math.min(50, v); t.value = fmt(state.prefs.bar); save(); }
   if (d.pref) { let on = t.checked; if (d.pref === 'notify' && on) { const p = globalThis.Notification ? await Notification.requestPermission() : 'denied'; if (p !== 'granted') { on = t.checked = false; toast('Notifications are blocked. Allow them for this site in Chrome settings.'); } } state.prefs[d.pref] = on; save(); paint(); }
   if (t.id === 'imr') inc.routines = t.checked;
-  if (t.id === 'csv' && t.files[0]) { const f = t.files[0]; t.value = ''; try { inc = null; startImport(await f.text()); go('#/import'); } catch (err) { inc = null; toast(err.message); } }
+  if (t.id === 'csv' && t.files[0]) { const f = t.files[0]; t.value = ''; await openExport(() => f.text()); go('#/import'); }
   if (t.id === 'imp' && t.files[0]) { const f = t.files[0]; t.value = ''; try { const text = await f.text(); if (!await ask('Replace what is on this device?', 'The backup replaces your routines, workouts and settings.' + (state.active ? ' Your workout in progress will be lost, so finish it first if you want to keep it.' : ''), [{ label: 'Import backup', value: 1, cls: 'main' }, { label: 'Cancel', value: null }])) return; importText(text); timer.stop(); go('#/'); toast('Backup imported.'); } catch (err) { toast(err.message); } }
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { timer.resume(); timer.awake(location.hash === '#/workout' && !!state.active); tick(); } });
@@ -659,5 +681,5 @@ setInterval(tick, 250);
 setInterval(() => { const im = document.querySelectorAll('.demo img'); if (im.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) im.forEach(i => i.classList.toggle('on')); }, 1300);
 
 load();
-Promise.allSettled([cat.loadCatalog(), sci.loadRules()]).then(([c]) => { if (c.status === 'rejected') { app.innerHTML = '<p class="boot">The exercise list did not load. Check your connection and open the app again.</p>'; return; } render(); timer.resume(); });
+Promise.allSettled([cat.loadCatalog(), sci.loadRules()]).then(async ([c]) => { if (c.status === 'rejected') { app.innerHTML = '<p class="boot">The exercise list did not load. Check your connection and open the app again.</p>'; return; } await takeShared(); render(); timer.resume(); });
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});

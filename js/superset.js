@@ -13,14 +13,14 @@ export function move(list, i, d) {
 }
 export function remove(list, i) { if (!list[i].link && i > 0) list[i - 1].link = false; list.splice(i, 1); if (list.length) list.at(-1).link = false; }
 const roundOf = (e, s) => e.sets.slice(0, s).filter(x => !x.warm).length;
-/** Next set to do, starting from exercise `from`. In a superset: warm-ups first, then round by round. */
+/** Next set to do, starting from exercise `from`. Optional warm-ups are never waited for. In a superset: warm-ups first, then round by round. */
 export function next(entries, from = 0) {
   if (!entries.length) return null;
   const all = groups(entries), k = Math.max(0, all.findIndex(g => g.includes(from)));
   for (let n = 0; n < all.length; n++) {
     let best = null;
     all[(k + n) % all.length].forEach((i, order) => {
-      const s = entries[i].sets.findIndex(x => !x.done); if (s < 0) return;
+      const s = entries[i].sets.findIndex(x => !x.done && !x.opt); if (s < 0) return;
       const key = entries[i].sets[s].warm ? order * 100 + s : 1e6 + roundOf(entries[i], s) * 100 + order;
       if (!best || key < best.key) best = { i, s, key };
     });
